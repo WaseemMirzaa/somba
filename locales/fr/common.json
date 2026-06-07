@@ -1,0 +1,23 @@
+{
+  "actions": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "delete": "Supprimer",
+    "retry": "Réessayer",
+    "back": "Retour"
+  },
+  "state": {
+    "loading": "Chargement…",
+    "empty": "Aucun élément",
+    "error": "Une erreur est survenue"
+  },
+  "currency": {
+    "usd": "USD",
+    "cdf": "CDF"
+  },
+  "lang": {
+    "fr": "Français",
+    "en": "Anglais"
+  }
+}

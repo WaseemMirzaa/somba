@@ -1,0 +1,70 @@
+{
+  "AUTH": {
+    "INVALID_CREDENTIALS": "Invalid credentials",
+    "OTP_EXPIRED": "The code has expired",
+    "OTP_INVALID": "Incorrect code",
+    "OTP_THROTTLED": "Too many attempts, try again later",
+    "OTP_MAX_ATTEMPTS": "Maximum attempts reached",
+    "ACCOUNT_SUSPENDED": "Account suspended",
+    "ACCOUNT_BANNED": "Account banned",
+    "ACCOUNT_PENDING_VERIFICATION": "Account not verified",
+    "EMAIL_TAKEN": "This email is already in use",
+    "PHONE_TAKEN": "This phone is already in use",
+    "REFRESH_INVALID": "Session expired, sign in again",
+    "RESET_TOKEN_INVALID": "Invalid reset link",
+    "MUST_SET_PASSWORD": "You must set a password",
+    "WEAK_PASSWORD": "Password too weak (min. 8 characters)"
+  },
+  "VALIDATION": {
+    "FAILED": "Invalid input"
+  },
+  "RBAC": {
+    "FORBIDDEN": "Access denied"
+  },
+  "NOT_FOUND": "Not found",
+  "CONFLICT": "Conflict",
+  "RATE_LIMITED": "Too many requests",
+  "IDEMPOTENCY": {
+    "KEY_REUSED": "Request already processed"
+  },
+  "INTERNAL": "Internal error",
+  "ACCOUNT": {
+    "ADDRESS_NOT_FOUND": "Address not found",
+    "MAX_ADDRESSES": "Maximum number of addresses reached"
+  },
+  "CART": {
+    "PROMO_INVALID": "Invalid promo code",
+    "PROMO_MIN_NOT_MET": "Minimum order not met",
+    "PROMO_EXPIRED": "Promo code expired",
+    "PROMO_USAGE_EXCEEDED": "Usage limit reached",
+    "PROMO_SCOPE_MISMATCH": "Code not applicable"
+  },
+  "CHECKOUT": {
+    "OUT_OF_STOCK": "Out of stock",
+    "PRICE_CHANGED": "Price has changed",
+    "COD_CAP_EXCEEDED": "Cash on delivery not available for this amount"
+  },
+  "PAYMENT": {
+    "DECLINED": "Payment declined",
+    "TIMEOUT": "Payment timed out"
+  },
+  "ORDER": {
+    "NOT_FOUND": "Order not found",
+    "CANCEL_NOT_ALLOWED": "Cancellation not allowed"
+  },
+  "STATE": {
+    "ILLEGAL_TRANSITION": "Action not allowed"
+  },
+  "SELLER": {
+    "NOT_APPROVED": "Seller not approved"
+  },
+  "RETURN": {
+    "WINDOW_EXPIRED": "Return window expired"
+  },
+  "PAYOUT": {
+    "BELOW_MINIMUM": "Below minimum payout"
+  },
+  "COD": {
+    "ALREADY_RECONCILED": "Already reconciled"
+  }
+}

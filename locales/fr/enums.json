@@ -1,0 +1,31 @@
+{
+  "orderStatus": {
+    "PENDING_PAYMENT": "En attente de paiement",
+    "PAID": "Payé",
+    "AUTO_PROCESSING": "Traitement",
+    "AWAITING_SELLER_CONFIRMATION": "En attente du vendeur",
+    "READY_FOR_PICKUP": "Prêt pour collecte",
+    "RIDER_ASSIGNED": "Livreur assigné",
+    "PICKED_UP": "Collecté",
+    "AT_WAREHOUSE": "À l'entrepôt",
+    "SORTED": "Trié",
+    "OUT_FOR_DELIVERY": "En livraison",
+    "DELIVERED": "Livré",
+    "CANCELLED": "Annulé",
+    "ON_HOLD": "En attente",
+    "FAILED_DELIVERY": "Échec de livraison",
+    "RETURN_REQUESTED": "Retour demandé",
+    "RETURNED": "Retourné",
+    "REFUNDED": "Remboursé",
+    "PARTIALLY_REFUNDED": "Partiellement remboursé"
+  },
+  "role": {
+    "guest": "Invité",
+    "buyer": "Acheteur",
+    "seller": "Vendeur",
+    "rider": "Livreur",
+    "warehouse": "Entrepôt",
+    "sub_admin": "Sous-administrateur",
+    "super_admin": "Administrateur"
+  }
+}

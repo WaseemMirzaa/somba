@@ -1,0 +1,14 @@
+[
+  {
+    "id": "sap_1",
+    "userId": "usr_subadmin1",
+    "capability": "approve_seller",
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "sap_2",
+    "userId": "usr_subadmin1",
+    "capability": "resolve_dispute",
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  }
+]

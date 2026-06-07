@@ -1,0 +1,10 @@
+[
+  {
+    "id": "fx_current",
+    "base": "USD",
+    "quote": "CDF",
+    "rate": 2750.0000,
+    "effectiveAt": "2026-06-01T00:00:00.000Z",
+    "setBy": "usr_superadmin"
+  }
+]

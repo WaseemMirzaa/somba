@@ -1,0 +1,27 @@
+[
+  {
+    "id": "sp_seller1",
+    "userId": "usr_seller1",
+    "businessName": "Boutique Kin",
+    "ownerName": "Boutique Kin",
+    "businessType": "retail",
+    "contactPhone": "+243810000004",
+    "city": "Kinshasa",
+    "address": "12 Av. du Commerce, Gombe",
+    "payoutDetails": { "method": "airtel", "account": "+243810000004" },
+    "slug": "boutique-kin",
+    "logo": null,
+    "banner": null,
+    "descriptionFr": "Mode et accessoires.",
+    "descriptionEn": "Fashion and accessories.",
+    "taglineFr": "Le style à Kinshasa",
+    "taglineEn": "Style in Kinshasa",
+    "accentColour": null,
+    "layout": "grid",
+    "socialLinks": null,
+    "approvalStatus": "approved",
+    "rejectionReason": null,
+    "published": true,
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  }
+]
