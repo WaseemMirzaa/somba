@@ -129,7 +129,6 @@ Every file listed in plan §11 (U9) was created. Token values are copied verbati
 
 ---
 
-<<<<<<< HEAD
 ## U3 — Mock-data fixtures + FR/EN locale catalogues + i18n-check script
 
 **Branch:** `worktree-agent-a1aeb0c5ea60d6fcc`
@@ -191,7 +190,9 @@ Every file listed in plan §11 (U9) was created. Token values are copied verbati
 ### Plan adherence
 
 Every file listed in plan §5 (U3) was created. Fixture field names are camelCase matching plan §5.1. IDs use the exact prefixes from plan §4.5 (id-prefixes.ts). Seed user IDs are exactly the stable human-readable values from §5.2 table. The argon2id hash was generated at default params (`m=65536,t=3,p=4`) from the `argon2` npm package and the identical hash string is used across all 7 users (same password "Passw0rd!" as specified). Locale strings are verbatim from the plan §5.8 tables — no invented strings. The i18n-check.mjs is a Node ESM script that flattens nested JSON to dot-keys (matching the `AUTH.INVALID_CREDENTIALS`-style ErrorCode format) and performs both parity and coverage checks as specified in §5.9.
-=======
+
+---
+
 ## U4 — API Bootstrap + ConfigModule + DataSourceModule + IntegrationModule
 
 **Branch:** `worktree-agent-a614cf02bd94883b9`
@@ -271,4 +272,3 @@ Every file listed in plan §5 (U3) was created. Fixture field names are camelCas
 - The worktree's `.git` file was absent (deleted), requiring manual restoration of `gitdir: ...` pointer before git operations could target the worktree branch.
 - The `somba-phase1-foundations` branch has U3 mock-data fixtures merged; the worktree branch does not. MockStore warns on boot but does not error — acceptable for U4 gate (plan: "no /health route yet — boot success is the gate").
 - When U4 is merged into `somba-phase1-foundations` and mock-data is present, the MockStore will load all table counts correctly.
->>>>>>> worktree-agent-a614cf02bd94883b9
