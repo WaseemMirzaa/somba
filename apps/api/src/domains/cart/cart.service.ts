@@ -7,6 +7,7 @@ import type { IVariantRepository } from '../../datasource/interfaces/variant.rep
 import type { IProductRepository, Product } from '../../datasource/interfaces/product.repository.interface';
 import type { IUserRepository } from '../../datasource/interfaces/user.repository.interface';
 import type { IPromoCodeRepository, PromoCode } from '../../datasource/interfaces/promo-code.repository.interface';
+import type { IPromoRedemptionRepository } from '../../datasource/interfaces/promo-redemption.repository.interface';
 import { AppError } from '../../utils/errors';
 
 function pickTitle(p: Product, locale: Locale): string {
@@ -22,6 +23,7 @@ export class CartService {
     @Inject(REPO.PRODUCT) private readonly productRepo: IProductRepository,
     @Inject(REPO.USER) private readonly userRepo: IUserRepository,
     @Inject(REPO.PROMO_CODE) private readonly promoRepo: IPromoCodeRepository,
+    @Inject(REPO.PROMO_REDEMPTION) private readonly promoRedemptionRepo: IPromoRedemptionRepository,
   ) {}
 
   private async getOrCreateCart(buyerId: string) {
@@ -191,6 +193,12 @@ export class CartService {
     if (promo.endAt && new Date(promo.endAt) < now) throw new AppError('CART.PROMO_EXPIRED', 422);
     if (promo.usageLimit != null && promo.usedCount >= promo.usageLimit) {
       throw new AppError('CART.PROMO_USAGE_EXCEEDED', 422);
+    }
+    if (promo.perUserLimit != null) {
+      const used = await this.promoRedemptionRepo.countByPromoAndBuyer(promo.id, buyerId);
+      if (used >= promo.perUserLimit) {
+        throw new AppError('CART.PROMO_USAGE_EXCEEDED', 422);
+      }
     }
     if (promo.minOrder != null && dto.subtotal < promo.minOrder) {
       throw new AppError('CART.PROMO_MIN_NOT_MET', 422);

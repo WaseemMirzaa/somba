@@ -10,6 +10,7 @@ import type { IProductRepository, Product } from '../../datasource/interfaces/pr
 import type { IAddressRepository } from '../../datasource/interfaces/address.repository.interface';
 import type { IPlatformSettingRepository } from '../../datasource/interfaces/platform-setting.repository.interface';
 import type { IPromoCodeRepository } from '../../datasource/interfaces/promo-code.repository.interface';
+import type { IPromoRedemptionRepository } from '../../datasource/interfaces/promo-redemption.repository.interface';
 import { CartService } from '../cart/cart.service';
 import { OrderEngineService } from '../../engine/order-engine.service';
 import { AppError } from '../../utils/errors';
@@ -32,6 +33,7 @@ export class OrdersService {
     @Inject(REPO.ADDRESS) private readonly addressRepo: IAddressRepository,
     @Inject(REPO.PLATFORM_SETTING) private readonly settingsRepo: IPlatformSettingRepository,
     @Inject(REPO.PROMO_CODE) private readonly promoRepo: IPromoCodeRepository,
+    @Inject(REPO.PROMO_REDEMPTION) private readonly promoRedemptionRepo: IPromoRedemptionRepository,
     private readonly cartService: CartService,
     private readonly orderEngine: OrderEngineService,
     private readonly mockStore: MockStore,
@@ -145,6 +147,13 @@ export class OrdersService {
       const promo = await this.promoRepo.findById(cart.promoId);
       if (promo) {
         await this.promoRepo.update(promo.id, { usedCount: promo.usedCount + 1 } as never);
+        const nowIso = new Date().toISOString();
+        await this.promoRedemptionRepo.create({
+          promoId: promo.id,
+          orderId: order.id,
+          buyerId,
+          redeemedAt: nowIso,
+        } as never);
       }
     }
 

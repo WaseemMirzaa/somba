@@ -24,6 +24,7 @@ import { MockOrderItemRepository } from './mock/mock-order-item.repository';
 import { MockPaymentRepository } from './mock/mock-payment.repository';
 import { MockPromoCodeRepository } from './mock/mock-promo-code.repository';
 import { MockBannerRepository } from './mock/mock-banner.repository';
+import { MockPromoRedemptionRepository } from './mock/mock-promo-redemption.repository';
 
 @Global()
 @Module({
@@ -182,6 +183,14 @@ import { MockBannerRepository } from './mock/mock-banner.repository';
           : new SqlStubRepository('promo_codes'),
     },
     {
+      provide: REPO.PROMO_REDEMPTION,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockPromoRedemptionRepository(store)
+          : new SqlStubRepository('promo_redemptions'),
+    },
+    {
       provide: REPO.BANNER,
       inject: [ConfigService, MockStore],
       useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
@@ -211,6 +220,7 @@ import { MockBannerRepository } from './mock/mock-banner.repository';
     REPO.ORDER_ITEM,
     REPO.PAYMENT,
     REPO.PROMO_CODE,
+    REPO.PROMO_REDEMPTION,
     REPO.BANNER,
   ],
 })

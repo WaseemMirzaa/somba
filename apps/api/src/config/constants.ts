@@ -18,6 +18,7 @@ export const REPO = {
   ORDER_ITEM: Symbol('ORDER_ITEM_REPO'),
   PAYMENT: Symbol('PAYMENT_REPO'),
   PROMO_CODE: Symbol('PROMO_CODE_REPO'),
+  PROMO_REDEMPTION: Symbol('PROMO_REDEMPTION_REPO'),
   BANNER: Symbol('BANNER_REPO'),
   ZONE: Symbol('ZONE_REPO'),
 } as const;
