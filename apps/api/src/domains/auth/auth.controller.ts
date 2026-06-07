@@ -7,7 +7,7 @@ import {
   Body,
   Req,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle, SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { Public } from '../../common/decorators/public.decorator';
@@ -33,6 +33,7 @@ import {
   type FirstPasswordReq,
 } from '@somba/contracts';
 
+@SkipThrottle({ auth: true, otp: true })
 @Controller()
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -40,6 +41,7 @@ export class AuthController {
   @Public()
   @Post('/auth/register')
   @HttpCode(HttpStatus.CREATED)
+  @SkipThrottle({ auth: false, otp: true })
   @Throttle({ auth: { limit: 10, ttl: 60_000 } })
   register(@ZBody(zRegisterReq) body: RegisterReq) {
     return this.authService.register(body);
@@ -48,6 +50,7 @@ export class AuthController {
   @Public()
   @Post('/auth/login')
   @HttpCode(HttpStatus.OK)
+  @SkipThrottle({ auth: false, otp: true })
   @Throttle({ auth: { limit: 10, ttl: 60_000 } })
   login(@ZBody(zLoginReq) body: LoginReq) {
     return this.authService.login(body);
@@ -56,7 +59,8 @@ export class AuthController {
   @Public()
   @Post('/auth/otp/verify')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ otp: { limit: 5, ttl: 60_000 } })
+  @SkipThrottle({ auth: true, otp: false })
+  @Throttle({ otp: { limit: 8, ttl: 60_000 } })
   verifyOtp(@ZBody(zOtpVerifyReq) body: OtpVerifyReq) {
     return this.authService.verifyOtp(body);
   }
@@ -64,7 +68,8 @@ export class AuthController {
   @Public()
   @Post('/auth/otp/resend')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ otp: { limit: 5, ttl: 60_000 } })
+  @SkipThrottle({ auth: true, otp: false })
+  @Throttle({ otp: { limit: 8, ttl: 60_000 } })
   resendOtp(@ZBody(zOtpResendReq) body: OtpResendReq) {
     return this.authService.resendOtp(body);
   }
@@ -87,7 +92,8 @@ export class AuthController {
   @Public()
   @Post('/auth/password/forgot')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ otp: { limit: 5, ttl: 60_000 } })
+  @SkipThrottle({ auth: true, otp: false })
+  @Throttle({ otp: { limit: 8, ttl: 60_000 } })
   forgotPassword(@ZBody(zForgotReq) body: ForgotReq) {
     return this.authService.forgotPassword(body);
   }

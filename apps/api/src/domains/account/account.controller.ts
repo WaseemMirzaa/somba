@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { PublicUser, Locale } from '@somba/contracts';
 import {
   zUpdateMeReq,
@@ -25,6 +26,7 @@ import { ZBody, ZParam } from '../../common/decorators/zod-param.decorator';
 import type { PublicUser as PU } from '@somba/contracts';
 import { z } from 'zod';
 
+@SkipThrottle({ auth: true, otp: true })
 @Controller()
 @Roles('buyer', 'seller', 'rider', 'warehouse', 'sub_admin', 'super_admin')
 export class AccountController {

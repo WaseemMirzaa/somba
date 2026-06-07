@@ -1,4 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.validation';
 import { Public } from '../../common/decorators/public.decorator';
@@ -8,6 +9,7 @@ import type { HealthRes, ConfigRes } from '@somba/contracts';
 import { LOCALE, I18N_NAMESPACES } from '@somba/contracts';
 import { AppError } from '../../utils/errors';
 
+@SkipThrottle({ auth: true, otp: true })
 @Controller()
 export class SystemController {
   constructor(
