@@ -5,7 +5,7 @@ import { AppError } from '../utils/errors';
 
 /**
  * Reads locale JSON files from the repo-root /locales directory.
- * Uses the same root-resolution strategy as MockStore (5 dirs up from __dirname
+ * Uses the same root-resolution strategy as MockStore (4 dirs up from __dirname
  * in both ts-node and compiled dist contexts).
  * Results are cached in memory by "<locale>/<namespace>" key.
  */
@@ -20,9 +20,10 @@ export class I18nService {
       return cached;
     }
 
-    // Resolve repo root using the same strategy as MockStore (mock-store.ts §6.7).
-    // In dev (ts-node): __dirname = <repo-root>/apps/api/src/shared-services → 4 up to root
-    // In dist (nest build): __dirname = <repo-root>/apps/api/dist/shared-services → 4 up to root
+    // Resolve repo root using the SAME strategy as MockStore (mock-store.ts:29).
+    // __dirname = <repo-root>/apps/api/{src,dist}/shared-services → 4 up reaches
+    // <repo-root>/apps; locales/ lives at repo root, so 4 up is correct here
+    // (shared-services is one level shallower than datasource/mock which is 5 up).
     const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
     const filePath = path.join(repoRoot, 'locales', locale, `${namespace}.json`);
 

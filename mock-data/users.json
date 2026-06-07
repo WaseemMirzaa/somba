@@ -110,5 +110,37 @@
     "mustSetPassword": false,
     "createdAt": "2026-05-03T10:00:00.000Z",
     "deletedAt": null
+  },
+  {
+    "id": "usr_suspended1",
+    "role": "buyer",
+    "name": "Suspended Buyer",
+    "email": "suspended@example.cd",
+    "phone": "+243810000008",
+    "passwordHash": "$argon2id$v=19$m=65536,t=3,p=4$0VR02n08swSu7ibl3YWCzA$8vMSKdKtjh3BK3s+wd0F/fmRGzOvc3ihPoo6WbQVrhw",
+    "status": "suspended",
+    "language": "fr",
+    "emailVerified": true,
+    "phoneVerified": true,
+    "suspensionReason": "Violation des conditions d'utilisation",
+    "mustSetPassword": false,
+    "createdAt": "2026-05-04T08:00:00.000Z",
+    "deletedAt": null
+  },
+  {
+    "id": "usr_banned1",
+    "role": "buyer",
+    "name": "Banned Buyer",
+    "email": "banned@example.cd",
+    "phone": "+243810000009",
+    "passwordHash": "$argon2id$v=19$m=65536,t=3,p=4$0VR02n08swSu7ibl3YWCzA$8vMSKdKtjh3BK3s+wd0F/fmRGzOvc3ihPoo6WbQVrhw",
+    "status": "banned",
+    "language": "fr",
+    "emailVerified": true,
+    "phoneVerified": true,
+    "suspensionReason": null,
+    "mustSetPassword": false,
+    "createdAt": "2026-05-04T09:00:00.000Z",
+    "deletedAt": null
   }
 ]
