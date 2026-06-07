@@ -48,15 +48,6 @@ export class CartController {
     return this.cartService.updateItem(user.id, params.itemId, body, locale);
   }
 
-  @Delete('cart/:itemId')
-  removeItem(
-    @CurrentUser() user: PublicUser,
-    @ZParam(z.object({ itemId: z.string().min(1) })) params: { itemId: string },
-    @RequestLocale() locale: Locale,
-  ) {
-    return this.cartService.removeItem(user.id, params.itemId, locale);
-  }
-
   @Post('cart/promo')
   applyPromo(
     @CurrentUser() user: PublicUser,
@@ -69,5 +60,14 @@ export class CartController {
   @Delete('cart/promo')
   clearPromo(@CurrentUser() user: PublicUser, @RequestLocale() locale: Locale) {
     return this.cartService.clearPromo(user.id, locale);
+  }
+
+  @Delete('cart/:itemId')
+  removeItem(
+    @CurrentUser() user: PublicUser,
+    @ZParam(z.object({ itemId: z.string().min(1) })) params: { itemId: string },
+    @RequestLocale() locale: Locale,
+  ) {
+    return this.cartService.removeItem(user.id, params.itemId, locale);
   }
 }
