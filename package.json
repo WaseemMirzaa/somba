@@ -1,0 +1,24 @@
+{
+  "name": "somba",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=20.11", "npm": ">=10" },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint . --ext .ts,.tsx",
+    "format": "prettier --write .",
+    "typecheck": "tsc -b packages/contracts apps/api",
+    "dev:api": "npm run dev --workspace apps/api",
+    "test": "npm run test --workspaces --if-present",
+    "test:parity": "npm run test:parity --workspace apps/api",
+    "i18n:check": "node scripts/i18n-check.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.4.5",
+    "eslint": "8.57.0",
+    "@typescript-eslint/eslint-plugin": "7.8.0",
+    "@typescript-eslint/parser": "7.8.0",
+    "prettier": "3.2.5"
+  }
+}

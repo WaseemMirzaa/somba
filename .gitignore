@@ -33,3 +33,10 @@ Thumbs.db
 *.tmp
 .cache/
 coverage/
+
+# Monorepo additions
+*.tsbuildinfo
+.env.*
+!.env.example
+mobile/**/.dart_tool/
+mobile/**/build/
