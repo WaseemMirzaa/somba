@@ -3,7 +3,8 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { AppConfigModule } from './config/app-config.module';
 import { DataSourceModule } from './datasource/data-source.module';
 import { IntegrationModule } from './integration/integration.module';
-// imported by U5: CommonModule
+import { CommonModule } from './common/common.module';
+import { ThrottlerModuleConfig } from './common/throttler.config';
 // imported by U6: AuthModule
 // imported by U7: AccountModule
 // imported by U8: SystemModule, SharedServicesModule
@@ -12,9 +13,10 @@ import { IntegrationModule } from './integration/integration.module';
   imports: [
     AppConfigModule,
     ScheduleModule.forRoot(),
+    ThrottlerModuleConfig,
     DataSourceModule,
     IntegrationModule,
-    // ThrottlerModule configured by U5
+    CommonModule,
   ],
 })
 export class AppModule {}
