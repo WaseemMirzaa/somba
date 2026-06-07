@@ -150,7 +150,7 @@ export class CartService {
     if (promo.minOrder != null && dto.subtotal < promo.minOrder) {
       throw new AppError('CART.PROMO_MIN_NOT_MET', 422);
     }
-    if (promo.scope !== 'platform') throw new AppError('CART.PROMO_SCOPE_MISMATCH', 422);
+    if (promo.scope !== 'all') throw new AppError('CART.PROMO_SCOPE_MISMATCH', 422);
 
     await this.cartRepo.update(cart.id, { promoCode: promo.code, promoId: promo.id } as never);
     return this.buildDto({ ...cart, promoCode: promo.code, promoId: promo.id }, locale);

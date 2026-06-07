@@ -42,7 +42,10 @@
   "CHECKOUT": {
     "OUT_OF_STOCK": "Stock insuffisant",
     "PRICE_CHANGED": "Le prix a changé",
-    "COD_CAP_EXCEEDED": "Paiement à la livraison non disponible pour ce montant"
+    "COD_CAP_EXCEEDED": "Paiement à la livraison non disponible pour ce montant",
+    "COD_DISABLED": "Paiement à la livraison indisponible pour le moment",
+    "EMPTY_CART": "Votre panier est vide",
+    "ZONE_UNAVAILABLE": "Livraison indisponible pour cette adresse"
   },
   "PAYMENT": {
     "DECLINED": "Paiement refusé",

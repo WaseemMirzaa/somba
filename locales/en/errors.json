@@ -42,7 +42,10 @@
   "CHECKOUT": {
     "OUT_OF_STOCK": "Out of stock",
     "PRICE_CHANGED": "Price has changed",
-    "COD_CAP_EXCEEDED": "Cash on delivery not available for this amount"
+    "COD_CAP_EXCEEDED": "Cash on delivery not available for this amount",
+    "COD_DISABLED": "Cash on delivery is currently unavailable",
+    "EMPTY_CART": "Your cart is empty",
+    "ZONE_UNAVAILABLE": "Delivery is not available for this address"
   },
   "PAYMENT": {
     "DECLINED": "Payment declined",

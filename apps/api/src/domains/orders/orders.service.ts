@@ -57,7 +57,7 @@ export class OrdersService {
 
   async checkout(buyerId: string, dto: CheckoutReq, locale: Locale): Promise<OrderDto> {
     const cartDto = await this.cartService.getCart(buyerId, locale);
-    if (cartDto.items.length === 0) throw new AppError('VALIDATION.FAILED', 422);
+    if (cartDto.items.length === 0) throw new AppError('CHECKOUT.EMPTY_CART', 422);
 
     const address = await this.addressRepo.findById(dto.addressId);
     if (!address || address.userId !== buyerId || address.deletedAt) {
@@ -78,7 +78,7 @@ export class OrdersService {
       if (total > cap) throw new AppError('CHECKOUT.COD_CAP_EXCEEDED', 422);
       const codEnabled = await this.settingsRepo.getByKey('cod_enabled');
       if (!(codEnabled?.value as { enabled?: boolean } | undefined)?.enabled) {
-        throw new AppError('CHECKOUT.COD_CAP_EXCEEDED', 422);
+        throw new AppError('CHECKOUT.COD_DISABLED', 422);
       }
     }
 
