@@ -69,5 +69,10 @@
   },
   "COD": {
     "ALREADY_RECONCILED": "Déjà réconcilié"
+  },
+  "FULFILMENT": {
+    "NO_RIDER_AVAILABLE": "Aucun livreur disponible",
+    "INVALID_POD": "Preuve de livraison invalide",
+    "TASK_NOT_YOURS": "Tâche non assignée à vous"
   }
 }

@@ -25,6 +25,16 @@ import { MockPaymentRepository } from './mock/mock-payment.repository';
 import { MockPromoCodeRepository } from './mock/mock-promo-code.repository';
 import { MockBannerRepository } from './mock/mock-banner.repository';
 import { MockPromoRedemptionRepository } from './mock/mock-promo-redemption.repository';
+import { MockZoneRepository } from './mock/mock-zone.repository';
+import { MockWarehouseRepository } from './mock/mock-warehouse.repository';
+import { MockDispatchBatchRepository } from './mock/mock-dispatch-batch.repository';
+import { MockDeliveryTaskRepository } from './mock/mock-delivery-task.repository';
+import { MockCodRemittanceRepository } from './mock/mock-cod-remittance.repository';
+import { MockReturnRepository } from './mock/mock-return.repository';
+import { MockRefundRepository } from './mock/mock-refund.repository';
+import { MockRiderEarningRepository } from './mock/mock-rider-earning.repository';
+import { MockSellerEarningRepository } from './mock/mock-seller-earning.repository';
+import { MockNotificationRepository } from './mock/mock-notification.repository';
 
 @Global()
 @Module({
@@ -198,6 +208,87 @@ import { MockPromoRedemptionRepository } from './mock/mock-promo-redemption.repo
           ? new MockBannerRepository(store)
           : new SqlStubRepository('banners'),
     },
+    // P3 fulfilment repos
+    {
+      provide: REPO.ZONE,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockZoneRepository(store)
+          : new SqlStubRepository('zones'),
+    },
+    {
+      provide: REPO.WAREHOUSE,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockWarehouseRepository(store)
+          : new SqlStubRepository('warehouses'),
+    },
+    {
+      provide: REPO.DISPATCH_BATCH,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockDispatchBatchRepository(store)
+          : new SqlStubRepository('dispatch_batches'),
+    },
+    {
+      provide: REPO.DELIVERY_TASK,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockDeliveryTaskRepository(store)
+          : new SqlStubRepository('delivery_tasks'),
+    },
+    {
+      provide: REPO.COD_REMITTANCE,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockCodRemittanceRepository(store)
+          : new SqlStubRepository('cod_remittances'),
+    },
+    {
+      provide: REPO.RETURN,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockReturnRepository(store)
+          : new SqlStubRepository('returns'),
+    },
+    {
+      provide: REPO.REFUND,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockRefundRepository(store)
+          : new SqlStubRepository('refunds'),
+    },
+    {
+      provide: REPO.RIDER_EARNING,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockRiderEarningRepository(store)
+          : new SqlStubRepository('rider_earnings'),
+    },
+    {
+      provide: REPO.SELLER_EARNING,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockSellerEarningRepository(store)
+          : new SqlStubRepository('seller_earnings'),
+    },
+    {
+      provide: REPO.NOTIFICATION,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockNotificationRepository(store)
+          : new SqlStubRepository('notifications'),
+    },
   ],
   exports: [
     MockStore,
@@ -222,6 +313,17 @@ import { MockPromoRedemptionRepository } from './mock/mock-promo-redemption.repo
     REPO.PROMO_CODE,
     REPO.PROMO_REDEMPTION,
     REPO.BANNER,
+    // P3 fulfilment repos
+    REPO.ZONE,
+    REPO.WAREHOUSE,
+    REPO.DISPATCH_BATCH,
+    REPO.DELIVERY_TASK,
+    REPO.COD_REMITTANCE,
+    REPO.RETURN,
+    REPO.REFUND,
+    REPO.RIDER_EARNING,
+    REPO.SELLER_EARNING,
+    REPO.NOTIFICATION,
   ],
 })
 export class DataSourceModule {}
