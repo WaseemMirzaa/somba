@@ -4,7 +4,7 @@ unit: U8
 branch: somba/p1/u8
 status: READY_FOR_REVIEW
 updated: 2026-06-07
-commit: 97425ad
+commits: 97425ad, 7302d43
 ---
 
 # U8 Build Note — System domain + AuditService + FxService + I18nService
@@ -74,30 +74,67 @@ PARTIAL — See `## Need guidance` section below.
 
 The temporary `@Audit('read','system')` decorator was applied to `GET /health` during smoke testing and removed before committing (as required by the plan). However, verification that the real `AuditService` is the active `AUDIT_RECORDER` revealed a NestJS DI scoping issue.
 
-## Need guidance
+## Guidance applied — AUDIT_RECORDER override fix (plan § Guidance resolution)
 
-### Topic: AUDIT_RECORDER override not resolving to AuditService
+The architect confirmed the root cause (NestJS DI: a module-local provider always wins over a global one for consumers in that same module) and prescribed the canonical fix. The earlier "Do NOT touch CommonModule" constraint was explicitly amended.
 
-**What was attempted:** The plan specifies binding `{ provide: AUDIT_RECORDER, useExisting: AuditService }` in `@Global() SharedServicesModule`, imported after `CommonModule`, to override the no-op fallback. This was implemented exactly as specified.
+### Four prescribed edits applied (commit 7302d43):
 
-**What reality looks like:** During smoke testing with `@Audit` on `/health` + `MOCK_PERSIST=true`, hitting the route did NOT create an audit_logs row and did NOT trigger `AuditService.record()` (confirmed by a temporary `console.warn` in `record()`).
+1. **`apps/api/src/common/common.module.ts`**
+   - Removed `import { AUDIT_RECORDER } from './interfaces/audit-recorder'` (now unused).
+   - Added `import { SharedServicesModule } from '../shared-services/shared-services.module'`.
+   - Added `SharedServicesModule` to `@Module({ imports: [...] })` after `JwtModule.register({})`.
+   - Deleted the entire TEMP no-op provider block (`provide: AUDIT_RECORDER, useValue: { record: async () => {} }`).
+   - Removed `AUDIT_RECORDER` from the `exports` array (CommonModule no longer owns it).
 
-**Root cause:** NestJS DI resolution for `@Inject(AUDIT_RECORDER)` in `AuditInterceptor` (which lives in `CommonModule`) finds `CommonModule`'s local `AUDIT_RECORDER` provider (the no-op `useValue`) before the global one from `SharedServicesModule`. Module-local providers always win over global ones for consumers in that module. The "last-write-wins via import order" assumption in the plan does not hold for this specific scenario.
+2. **`apps/api/src/shared-services/shared-services.module.ts`**
+   - Replaced class-doc comment: now describes `SharedServicesModule` as the SINGLE owner of `AUDIT_RECORDER`, with `CommonModule → SharedServicesModule` import as the acyclic path.
+   - Updated inline provider comment to "Single owner of AUDIT_RECORDER".
+   - Provider array and exports unchanged.
 
-**Constraint from plan:** The plan says "Do NOT touch `CommonModule` or the U5 no-op fallback — the override happens purely by import order." This means I cannot fix this by removing the no-op from `CommonModule`.
+3. **`apps/api/src/app.module.ts`**
+   - Replaced the stale "MUST be after CommonModule" ordering comment with: "SharedServicesModule (@Global): single owner of AUDIT_RECORDER; also imported by CommonModule so AuditInterceptor gets the real AuditService."
 
-**What the architect needs to decide:**
-1. Is the no-op removal from `CommonModule` acceptable (amend the plan)?
-2. Or should a different pattern be used (e.g. module forwarding, dynamic module, or boot-time override in `main.ts`)?
+4. **`apps/api/src/shared-services/audit.service.ts`**
+   - Replaced class-doc phrase "(overriding the CommonModule no-op fallback)" with "(consumed by AuditInterceptor via CommonModule's import of SharedServicesModule)".
 
-**Everything else in U8 is fully working.** The endpoints, FxService, I18nService, module wiring, app boot — all PASS. Only the AUDIT_RECORDER override (verification step 6) cannot be confirmed without an architectural decision on the DI pattern.
+### Re-verification results
+
+**1. `npx tsc -b packages/contracts apps/api`**
+PASS — clean, no errors, no unused-import warnings.
+
+**2. API boot with no circular-dependency warning**
+PASS — `npm run dev --workspace apps/api` booted on PORT=3001 (MOCK_PERSIST=true). Log shows:
+- `CommonModule dependencies initialized` — no circular-dependency warning anywhere in the log.
+- All MockStore tables loaded; `audit_logs (0 rows)` pre-test.
+
+**3. Audit smoke test (step 6): `@Audit('test','system')` on GET /health, audit_logs count 0→1**
+PASS — Temporarily added `@Audit('test', 'system')` to `SystemController.health()` and the `Audit` import. Hit `GET http://localhost:3001/health`. The `mock-data/audit_logs.json` file was flushed with one new row:
+```json
+{
+  "id": "aud_eYM4jlI6U9CqSjIaIPOGd",
+  "actorId": null,
+  "action": "test",
+  "entity": "system",
+  "entityId": null,
+  "before": null,
+  "after": { "status": "ok", "uptimeSec": 31, "mode": "mock", "timestamp": "2026-06-07T16:38:31.844Z" },
+  "reason": null,
+  "createdAt": "2026-06-07T16:38:31.845Z"
+}
+```
+The real `AuditService.record()` fired. Count: 0→1 confirmed.
+Temporary `@Audit` decorator and `import { Audit }` import were removed before committing. `audit_logs.json` reset to `[]`.
+
+**4. Regression: `/health`, `/config`, `/i18n/fr/auth` (200) and `/i18n/fr/nope` (404)**
+PASS — All four endpoints verified unregressed after the CommonModule edit.
 
 ## Deviations from plan
 
-None on the main deliverables. The AUDIT_RECORDER override gap is a plan ambiguity (NestJS DI behavior), not a developer decision. Flagged above.
+None. The guidance resolution prescribed all four edits exactly; all were executed without addition or omission.
 
-## Commit
+## Commits
 
-`feat(api): system domain (/health /config /i18n) + audit/fx/i18n shared services`
-SHA: 97425ad
+1. `feat(api): system domain (/health /config /i18n) + audit/fx/i18n shared services` — SHA: 97425ad
+2. `fix(api): make SharedServicesModule sole AUDIT_RECORDER owner; CommonModule consumes it` — SHA: 7302d43
 Branch: somba/p1/u8
