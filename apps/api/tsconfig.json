@@ -3,7 +3,7 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
-    "types": ["node", "jest"],
+    "types": ["node", "jest", "express"],
     "paths": {
       "@somba/contracts": ["../../packages/contracts/dist/index.js"],
       "@somba/contracts/*": ["../../packages/contracts/dist/*"]

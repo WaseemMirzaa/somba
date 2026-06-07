@@ -3,10 +3,13 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
 import type { Env } from './config/env.validation';
-
-// TODO(U5): import and register ZodValidationPipe, EnvelopeInterceptor,
-//   IdempotencyInterceptor, AuditInterceptor, AllExceptionsFilter,
-//   JwtAuthGuard, RolesGuard
+import { ZodValidationPipe } from './common/pipes/zod-validation.pipe';
+import { EnvelopeInterceptor } from './common/interceptors/envelope.interceptor';
+import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
+import { AuditInterceptor } from './common/interceptors/audit.interceptor';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -28,10 +31,14 @@ async function bootstrap() {
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
   });
 
-  // TODO(U5): app.useGlobalPipes(new ZodValidationPipe());
-  // TODO(U5): app.useGlobalInterceptors(new EnvelopeInterceptor(), app.get(IdempotencyInterceptor), app.get(AuditInterceptor));
-  // TODO(U5): app.useGlobalFilters(new AllExceptionsFilter());
-  // TODO(U5): app.useGlobalGuards(app.get(JwtAuthGuard), app.get(RolesGuard));
+  app.useGlobalPipes(new ZodValidationPipe());
+  app.useGlobalInterceptors(
+    new EnvelopeInterceptor(),
+    app.get(IdempotencyInterceptor),
+    app.get(AuditInterceptor),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalGuards(app.get(JwtAuthGuard), app.get(RolesGuard));
 
   await app.listen(port);
 }
