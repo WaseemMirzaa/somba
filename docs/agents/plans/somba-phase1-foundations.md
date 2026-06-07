@@ -6,8 +6,10 @@ phase: 1
 title: Foundations — NestJS monorepo, contracts, dual-mode DI skeleton, auth/RBAC, i18n base, mock store + integration factory, /config + /health, seed mock-data
 owner: architect
 status: READY_FOR_BUILD
-fix_round: 0
-updated: 2026-06-07
+qa_cadence: per_module
+fix_round: 3
+updated: 2026-06-09
+batch: 5
 references:
   architecture: docs/agents/architecture/somba.md
   epic: docs/agents/epics/somba.md
@@ -1371,3 +1373,1224 @@ By flow:
   ships **stubs** that throw NOT_IMPLEMENTED behind the factory.
 - Any frontend app screens (P5–P9) — only design tokens are scaffolded (U9).
 - `helmet`/full CSP, E2E, deploy (P12).
+
+---
+
+## Task assignment — batch 2
+
+**Status:** READY_FOR_BUILD · **Dispatch protocol:** iterative (CLAUDE.md §2).
+**Phase platform:** backend-only → `max_parallel: 1`. ONE developer, sequential.
+
+### What you build in THIS batch
+**Unit:** **U5 only** (`tier: senior`). **NOT bundled.**
+- The prior bundle [U5, U8] attempt was lost (zero commits, worktree pruned).
+  We are **un-bundling**. U5 is the largest, most rule-dense unit in the phase
+  and is the dependency gate for U6/U7. Build it alone, get it right, return.
+- U8 is a **separate later batch** (it depends only on U4, not U5).
+
+**Branch (worktree):** `somba/p1/u5`
+**Deliverables — execute EXACTLY:** plan **§7 (U5 — Common cross-cutting)**,
+sub-sections §7.1 through §7.12, plus the shared-file edits described in
+§6.13 and §6.14. Also obey the cross-cutting rules in **§13**.
+
+Files you own (create): everything listed under §7's "Files owned by U5"
+(`apps/api/src/common/**`). The `common/` subdirectories already exist on
+branch (empty) — populate them.
+
+Shared files you EDIT (do not rewrite; append-only, per §6.13/§6.14):
+- `apps/api/src/main.ts` — replace the `// TODO(U5)` comment block with the
+  real global registrations exactly as §6.13 specifies
+  (`useGlobalPipes(ZodValidationPipe)`, `useGlobalInterceptors(Envelope,
+  Idempotency, Audit)`, `useGlobalFilters(AllExceptionsFilter)`,
+  `useGlobalGuards(JwtAuthGuard, RolesGuard)`). Keep the existing CORS block
+  as-is. Do NOT add `helmet` (§6.13 final note: CORS only in P1).
+- `apps/api/src/app.module.ts` — add `CommonModule` to `imports` and wire the
+  `ThrottlerModule` via `throttler.config.ts` (§7.11). One-line append style;
+  leave the `// imported by U6/U7/U8` placeholders intact.
+
+### The one cross-unit dependency you MUST handle (read this — do not improvise)
+§7.7 `AuditInterceptor` injects `AuditService`, and §7.1/§7.12 `CommonModule`
+is `@Global()`. But `AuditService` is owned by **U8** (`SharedServicesModule`,
+§10.2/§10.3) which has **not been built yet**. To avoid a STUCK and to keep U5
+self-contained and bootable:
+
+- **In U5, define a minimal injection token + interface for audit, not a
+  concrete AuditService.** Add `apps/api/src/common/interfaces/audit-recorder.ts`
+  exporting:
+  ```ts
+  export const AUDIT_RECORDER = Symbol('AUDIT_RECORDER');
+  export interface IAuditRecorder {
+    record(entry: {
+      actorId: string | null; action: string; entity: string;
+      entityId: string | null; before: unknown; after: unknown;
+      reason: string | null;
+    }): Promise<void>;
+  }
+  ```
+- `AuditInterceptor` injects `@Inject(AUDIT_RECORDER) private readonly audit: IAuditRecorder`.
+- In `CommonModule`, provide a **no-op fallback** bound to `AUDIT_RECORDER`:
+  `{ provide: AUDIT_RECORDER, useValue: { record: async () => {} } }`, and
+  `export` the `AUDIT_RECORDER` token. **Add a code comment on that provider:**
+  `// TEMP no-op; U8 SharedServicesModule overrides AUDIT_RECORDER with the real AuditService.`
+  This makes U5 boot and pass its own verification with no dependency on U8;
+  U8 will rebind the same token to the real `AuditService` when it lands
+  (U8's `@Global() SharedServicesModule` is imported after `CommonModule` in
+  `app.module.ts`, so its provider wins). This is the locked design — do not
+  invent a different approach.
+
+Everything else in §7 (guards, pipe, filter, envelope/idempotency
+interceptors, request-context middleware, decorators, throttler) is fully
+specified in the plan with locked rules and exact error-code mappings. Follow
+them verbatim. The §7.2 JWT-guard error-mapping discussion resolves to the
+**"Locked rule"** at the end of §7.2 / §7.9: `UnauthorizedException` →
+`AUTH.REFRESH_INVALID` (401); `ForbiddenException` → `RBAC.FORBIDDEN` (403);
+account-state via `AppError` (`AUTH.ACCOUNT_SUSPENDED`/`_BANNED`, 403);
+`pending_verification` passes the guard.
+
+### Build note (per-unit convention — NEW)
+Write your build note to: **`docs/agents/builds/somba-phase1-foundations-U5.md`**
+(NOT the combined U1–U4 file). Include: files created/edited, the
+AUDIT_RECORDER decision as-implemented, U5 verification results (§7
+verification: API boots; a temporary `@Public()` ping returns a wrapped
+envelope; an unhandled throw returns `{ok:false,error:{code:'INTERNAL'}}`),
+and the conventional commit you made
+(`feat(api): cross-cutting guards, interceptors, zod pipe, exception filter, request-context, throttler`).
+
+### Verification before you return (must pass)
+1. `cp apps/api/.env.example apps/api/.env` then `npm run dev --workspace apps/api`
+   boots with **no errors** (MockStore still logs table counts; globals now
+   registered).
+2. Add a **temporary** `@Public()` ping controller (e.g. `GET /__ping` returning
+   `{pong:true}`) to prove the EnvelopeInterceptor wraps it as
+   `{ok:true,data:{pong:true}}`; and a temporary route that throws to prove
+   `AllExceptionsFilter` returns `{ok:false,error:{code:'INTERNAL',requestId}}`.
+   **Remove both temporary routes before committing** (they are smoke-test
+   scaffolding, not deliverables) — note in the build note that you verified
+   then removed them.
+3. `npx tsc -b packages/contracts apps/api` is clean.
+
+### Return contract (iterative dispatch)
+- **Done** → set this unit's build note `status: READY_FOR_REVIEW` and return
+  to the architect (via PM). Do NOT start U6/U7/U8 — the architect issues the
+  next batch after verifying U5.
+- **Stuck / plan ambiguity / blocked** → write a `## Stuck` (or
+  `## Need guidance`) section in `docs/agents/builds/somba-phase1-foundations-U5.md`,
+  set `status: STUCK`, and return immediately. Do not improvise any decision
+  the plan didn't make.
+
+---
+
+## Plan amendment A3 — `@types/express` added to `apps/api` (from U5 review)
+
+**Date:** 2026-06-07 · **Origin:** U5 build review (batch 2).
+
+The §6.1 `apps/api/package.json` spec omitted `@types/express`, but U5's
+guards, exception filter, and request-context middleware import
+`import type { Request, Response } from 'express'`. `@nestjs/platform-express`
+does not re-export those types under a narrowed `tsconfig` `types` array, so
+the import does not resolve without the standalone `@types/express` typings.
+
+**Ruling: ACCEPTED as a permanent plan amendment** (not a deviation to fix).
+The U5 developer's change is the correct fix and is the locked spec from here:
+- `apps/api/package.json` `devDependencies` includes `"@types/express": "4.17.21"`.
+- `apps/api/tsconfig.json` `compilerOptions.types` = `["node","jest","express"]`.
+
+Any later unit that adds `apps/api` source importing express types relies on
+this; do not remove it. §6.1 and §6.2 are amended to match.
+
+---
+
+## Build verification — batch 2 (U5)
+
+**Verdict: PASS.** U5 implements §7.1–§7.12 exactly. Spot-checked
+`jwt-auth.guard.ts` (account-state gate + `UnauthorizedException` mapping per
+§7.2 locked rule, `PublicUser` projection strips `passwordHash`),
+`roles.guard.ts` (super_admin wildcard, role check, `sub_admin` per-row
+capability union via `findCapabilities` — §7.3), `all-exceptions.filter.ts`
+(every §7.9 mapping present; `requestId` from `req.context`; unknown → INTERNAL
+with stack logged, message never leaked), `envelope.interceptor.ts` (list
+`{data,meta}` detection + `ok===false` pass-through, §7.5), and
+`common.module.ts` (`@Global`, `APP_GUARD: ThrottlerGuard`, AUDIT_RECORDER
+no-op fallback with the exact TEMP comment + token exported, middleware in
+`configure()`). Shared edits to `main.ts` (global pipe/interceptors/filter/
+guards) and `app.module.ts` (CommonModule + ThrottlerModuleConfig, placeholders
+intact) are append-only and correct. Dev-reported verification (tsc -b clean,
+nest build clean, boot OK, 404 envelope with requestId, ping/throw smoke tests
+done-and-removed) is consistent with the diff. One deviation (`@types/express`)
+ruled ACCEPTED — see amendment A3. **Merge `somba/p1/u5` into
+`somba-phase1-foundations`.**
+
+---
+
+## Task assignment — batch 3
+
+**Status:** READY_FOR_BUILD · **Dispatch protocol:** iterative (CLAUDE.md §2).
+**Phase platform:** backend-only → `max_parallel: 1`. ONE developer, sequential.
+**Precondition:** `somba/p1/u5` is merged into `somba-phase1-foundations` first
+(it must be — U8 imports nothing from U5 directly, but the no-op AUDIT_RECORDER
+override depends on U5's token being on the base branch).
+
+### What you build in THIS batch
+**Unit:** **U8 only** (`tier: senior`). **NOT bundled.**
+- **Why U8 next, not U6/U7:** U8 depends only on U4 (§2 table) — fully
+  satisfied — and is independent of U6/U7. It is the smallest remaining unit,
+  it delivers acceptance criteria 2 (`/config`), 8 (`/i18n`) and `/health`,
+  and it closes the U5 AUDIT_RECORDER loop by binding the **real**
+  `AuditService` over the no-op fallback. Landing it now de-risks the rest of
+  the phase. U6 (auth) and U7 (account) follow in batches 4 and 5.
+
+**Branch (worktree):** `somba/p1/u8` (cut from `somba-phase1-foundations`
+**after** the U5 merge).
+
+**Deliverables — execute EXACTLY:** plan **§10 (U8 — System domain + AuditService
++ FxService + I18nService)**, sub-sections §10.1–§10.3, plus the cross-cutting
+rules in §13. Files you create:
+```
+apps/api/src/domains/system/system.module.ts
+apps/api/src/domains/system/system.controller.ts
+apps/api/src/shared-services/shared-services.module.ts   # the @Global() module of §10.3
+apps/api/src/shared-services/audit.service.ts
+apps/api/src/shared-services/fx.service.ts
+apps/api/src/shared-services/i18n.service.ts
+```
+Shared file you EDIT (append-only): `apps/api/src/app.module.ts` — add
+`SystemModule` and `SharedServicesModule` to `imports`. **Ordering rule
+(locked, do not deviate):** `SharedServicesModule` MUST be imported **after**
+`CommonModule` in the `imports` array so its `AUDIT_RECORDER` binding overrides
+U5's no-op fallback. Leave the `// imported by U6/U7` placeholders intact.
+
+### The AUDIT_RECORDER override you MUST implement (read — do not improvise)
+U5 bound `{ provide: AUDIT_RECORDER, useValue: <no-op> }` in `CommonModule`.
+U8's `@Global() SharedServicesModule` must **re-provide the same token** with
+the real service:
+```ts
+// in SharedServicesModule providers:
+AuditService,
+{ provide: AUDIT_RECORDER, useExisting: AuditService },
+```
+and **export** both `AuditService` and `AUDIT_RECORDER`. `AuditService` must
+satisfy the `IAuditRecorder` interface from
+`apps/api/src/common/interfaces/audit-recorder.ts` (i.e. implement
+`record(entry): Promise<void>` with the exact entry shape) so the
+`useExisting` binding type-checks. Because `SharedServicesModule` is imported
+after `CommonModule`, Nest's last-write-wins resolution makes the real
+`AuditService` the active `AUDIT_RECORDER`. Do NOT touch `CommonModule` or the
+U5 no-op fallback — the override happens purely by import order. This is the
+locked design from batch-2 §7.7 and §10.3.
+
+### Service behaviour (locked, from §10.2)
+- `FxService.current(): Promise<FxRate>` → `IFxRateRepository.getCurrent()`; if
+  null, log a warning and return `{ rate: 0 }` shaped as `FxRate` (seed always
+  has `fx_current`, so the fallback is defensive only).
+- `AuditService.record(entry)` → `IAuditRepository.create({...entry})` (maps
+  the `IAuditRecorder` entry to an `audit_logs` row; generate the id with
+  `ID_PREFIX.audit` via `utils/ids.ts`, set `createdAt` to ISO now).
+- `I18nService.load(locale, namespace): Promise<object>` → read
+  `<repo-root>/locales/<locale>/<namespace>.json`, parse, cache in an in-memory
+  `Map` keyed `"<locale>/<namespace>"`. Resolve the locales dir from
+  `process.cwd()` join `../../locales` is WRONG in dev — use the same path
+  strategy U4's MockStore used to find `/mock-data` (read U4's `mock-store.ts`
+  for the exact root-resolution helper and reuse it; do NOT invent a new path
+  resolver). If the file does not exist, throw `AppError('NOT_FOUND', 404)`.
+
+### Controller behaviour (locked, from §10.1)
+- All three routes `@Public()`.
+- `GET /health` → `HealthRes` `{status:'ok', uptimeSec: Math.floor(process.uptime()),
+  mode: cfg.DATA_SOURCE_MODE, timestamp: new Date().toISOString()}`.
+- `GET /config` → `ConfigRes` `{mode: cfg.DATA_SOURCE_MODE, profile:
+  cfg.APP_PROFILE, version: cfg.APP_VERSION, supportedLocales: ['fr','en'],
+  currencyDisplay: ['USD','CDF'], fxRate: (await fx.current()).rate}`.
+- `GET /i18n/:locale/:namespace` → validate `locale ∈ LOCALE` and
+  `namespace ∈ I18N_NAMESPACES` (both from `@somba/contracts`); on invalid
+  either → throw `AppError('NOT_FOUND', 404)`. Else return
+  `await i18n.load(locale, namespace)` (the EnvelopeInterceptor wraps it as
+  `{ok:true,data:{...}}`).
+
+### Verification before you return (must pass)
+1. `npx tsc -b packages/contracts apps/api` is clean.
+2. `npm run dev --workspace apps/api` boots with no errors.
+3. `GET /health` → `200 {ok:true,data:{status:'ok',mode:'mock',...}}`.
+4. `GET /config` → `200` and `data.fxRate === 2750` and
+   `data.supportedLocales === ['fr','en']`.
+5. `GET /i18n/fr/auth` → `200` returns the auth FR catalogue;
+   `GET /i18n/fr/nope` → `404 {ok:false,error:{code:'NOT_FOUND',requestId}}`.
+6. Confirm the real `AuditService` is the active `AUDIT_RECORDER`: temporarily
+   add `@Audit('test','system')` to `GET /health`, hit it, confirm an
+   `audit_logs` row was created (MockStore count goes 0→1), then **remove the
+   temporary decorator before committing** (note it in the build note).
+
+### Build note
+Write to **`docs/agents/builds/somba-phase1-foundations-U8.md`** with the
+standard sections (files created/edited, the AUDIT_RECORDER override
+as-implemented, verification results 1–6, the temporary `@Audit` smoke test
+done-and-removed, and the commit). Conventional commit:
+`feat(api): system domain (/health /config /i18n) + audit/fx/i18n shared services`.
+
+### Return contract (iterative dispatch)
+- **Done** → set the U8 build note `status: READY_FOR_REVIEW`, return to the
+  architect via PM. Do NOT start U6/U7/U10 — the architect issues batch 4 after
+  verifying U8.
+- **Stuck / plan ambiguity** → write a `## Stuck` section in the U8 build note,
+  set `status: STUCK`, return immediately. Do not improvise any decision the
+  plan didn't make (especially the locales path resolution — reuse U4's helper).
+
+---
+
+### Guidance resolution — AUDIT_RECORDER override (architect, fix_round bump 0→1)
+
+**Context.** The developer's verification step 6 correctly found that the
+"last-write-wins by import order" premise in this assignment (and in §7.7/§10.3)
+is **wrong for NestJS DI**. `AuditInterceptor` is a provider declared in
+`CommonModule`. Nest resolves a provider's own dependencies against its **host
+module's** provider set first; a same-module local `AUDIT_RECORDER` (the no-op
+`useValue`) is therefore always chosen over a `@Global()` re-provide of the same
+token from `SharedServicesModule`. A `@Global()` provider can supply a token to
+modules that **don't** define it locally — it can never **override** a token a
+consumer's own host module already defines. The rest of U8 is verified correct;
+this is the only fix.
+
+**Canonical fix (locked).** Make `SharedServicesModule` the **single owner** of
+the real `AUDIT_RECORDER` binding, and have `CommonModule` **consume** that
+token from its own import graph instead of defining a competing local no-op.
+Concretely: delete the no-op from `CommonModule` and `import`
+`SharedServicesModule` **into `CommonModule`**, so the interceptor resolves
+`AUDIT_RECORDER` through `CommonModule`'s imports (where the real `AuditService`
+binding now lives). This is acyclic — `SharedServicesModule`'s `AuditService`
+injects only `REPO.AUDIT` (global `DataSourceModule`), never anything from
+`CommonModule` — so `CommonModule → SharedServicesModule` introduces no cycle.
+
+**The earlier "Do NOT touch CommonModule" constraint is hereby AMENDED.** You
+WILL edit `CommonModule` exactly as prescribed below, and nowhere else in it.
+
+**Prescribed changes — execute EXACTLY, no other edits:**
+
+1. **`apps/api/src/common/common.module.ts`** (edit):
+   - **Add** to the top imports:
+     `import { SharedServicesModule } from '../shared-services/shared-services.module';`
+   - **Add** `SharedServicesModule` to the `@Module({ imports: [...] })` array
+     (after `JwtModule.register({})`):
+     ```ts
+     imports: [
+       JwtModule.register({}),
+       SharedServicesModule, // provides the real AUDIT_RECORDER (AuditService) consumed by AuditInterceptor
+     ],
+     ```
+   - **Delete** the entire TEMP no-op provider block from `providers`:
+     ```ts
+     // DELETE these lines:
+     // TEMP no-op audit recorder; U8 SharedServicesModule overrides AUDIT_RECORDER with the real AuditService.
+     {
+       provide: AUDIT_RECORDER,
+       useValue: { record: async () => {} },
+     },
+     ```
+   - **Remove** `AUDIT_RECORDER` from the `exports` array (CommonModule no
+     longer owns it; it is re-exported transitively by the global
+     `SharedServicesModule`).
+   - **Remove** the now-unused import line
+     `import { AUDIT_RECORDER } from './interfaces/audit-recorder';`
+     (tsc will flag it as unused — delete it to keep the build clean).
+
+2. **`apps/api/src/shared-services/shared-services.module.ts`** (edit):
+   - Keep `AuditService` and `{ provide: AUDIT_RECORDER, useExisting: AuditService }`
+     in `providers`, and keep both in `exports` — **no change to provider/exports
+     content.**
+   - **Replace** the class-doc comment that references "last-write-wins" /
+     "imported after CommonModule" with this exact comment (the ordering premise
+     is gone):
+     ```ts
+     /**
+      * @Global() module providing the real AuditService, FxService, I18nService.
+      * It is the SINGLE owner of the AUDIT_RECORDER binding (useExisting:
+      * AuditService). CommonModule imports this module so AuditInterceptor
+      * resolves the real recorder. Acyclic: AuditService injects only REPO.AUDIT
+      * (global DataSourceModule), nothing from CommonModule.
+      */
+     ```
+
+3. **`apps/api/src/app.module.ts`** (edit):
+   - The explicit ordering comment on `SharedServicesModule` ("MUST be after
+     CommonModule so its AUDIT_RECORDER binding overrides…") is now false.
+     **Replace** that comment with:
+     ```ts
+     // SharedServicesModule (@Global): single owner of AUDIT_RECORDER; also
+     // imported by CommonModule so AuditInterceptor gets the real AuditService.
+     ```
+   - **Keep** `SharedServicesModule` in the `imports` array (it stays for its
+     `@Global` exports of FxService/I18nService used by SystemModule). Order no
+     longer matters; do not reorder.
+
+4. **`apps/api/src/audit.service.ts` doc comment** (`shared-services/audit.service.ts`):
+   - **Replace** the phrase "(overriding the CommonModule no-op fallback)" in the
+     class doc with "(consumed by AuditInterceptor via CommonModule's import of
+     SharedServicesModule)". No code change.
+
+**Re-verification (must pass before re-returning):**
+1. `npx tsc -b packages/contracts apps/api` clean (no unused-import error).
+2. `npm run dev --workspace apps/api` boots with no errors; no circular-
+   dependency warning from Nest.
+3. Re-run smoke test step 6 EXACTLY as before: temporarily add
+   `@Audit('test','system')` to `GET /health` with `MOCK_PERSIST=true`, hit the
+   route, confirm the MockStore `audit_logs` count goes **0→1** (i.e. the real
+   `AuditService.record()` fired). **Remove the temporary decorator before
+   committing** and note it in the build note.
+4. Re-confirm `/health`, `/config`, `/i18n/fr/auth` (200) and `/i18n/fr/nope`
+   (404 envelope) still pass — the CommonModule edit must not regress them.
+
+**Commit (amend-style, new commit on `somba/p1/u8`):**
+`fix(api): make SharedServicesModule sole AUDIT_RECORDER owner; CommonModule consumes it`
+
+**Build note:** update `docs/agents/builds/somba-phase1-foundations-U8.md` —
+replace the `## Need guidance` section with a `## Guidance applied` section
+recording the four edits and the now-passing step-6 result; set
+`status: READY_FOR_REVIEW`.
+
+**Dispatch:** SAME developer continues (mid-batch guidance answer, full context
+retained — not a stuck-restart). Branch unchanged: `somba/p1/u8`.
+
+---
+
+## Build verification — batch 3 (U8)
+
+**Date:** 2026-06-07 · **Verdict:** PASS.
+
+Spot-checked `git show 7302d43` (guidance fix), `git show 97425ad` (U8 code),
+and the on-branch build note + fixture.
+- **Guidance resolution applied exactly (commit 7302d43):** all four prescribed
+  edits present — CommonModule now `imports: [SharedServicesModule]` and the
+  TEMP no-op `{provide: AUDIT_RECORDER, useValue:{record: async()=>{}}}` block
+  is **deleted**; `AUDIT_RECORDER` removed from CommonModule `exports`;
+  SharedServicesModule is sole owner (`useExisting: AuditService`); doc comments
+  in `shared-services.module.ts` + `audit.service.ts` updated; stale "MUST be
+  after CommonModule" ordering comment in `app.module.ts` replaced. No code
+  added beyond the four edits.
+- **Temp decorator gone:** `git show somba/p1/u8:.../system.controller.ts`
+  contains **no** `@Audit`/`Audit` reference (clean).
+- **Fixture reset:** `mock-data/audit_logs.json` == `[]` on branch.
+- **Reported verification accepted:** tsc clean; boot clean with no
+  circular-dep warning; audit smoke 0→1 fired through real `AuditService`;
+  `/health` `/config` `/i18n` unregressed; 404 envelope correct.
+- **Scope discipline:** only U8-owned files + the locked `app.module.ts` /
+  `common.module.ts` edits the guidance authorized. No drift.
+
+**Next move:** merge `somba/p1/u8` → `somba-phase1-foundations`; issue batch 4.
+
+---
+
+## Task assignment — batch 4
+
+**Status:** READY_FOR_BUILD · **Date:** 2026-06-07
+
+**Phase platform:** backend-only → `max_parallel: 1`. ONE developer, sequential.
+
+**Unit:** **U6 only** (`tier: senior`). **NOT bundled.**
+- U6 (Auth domain) is the **largest and most logic-dense unit in the phase**:
+  eight `AuthService` methods (register, login, verifyOtp, resendOtp, refresh,
+  logout, forgotPassword, resetPassword, firstPassword), argon2id hashing,
+  rotating refresh tokens, OTP lifecycle, account-state gating, and the
+  no-user-enumeration rule on forgot-password. It is sized to one full focused
+  developer batch on its own. Do **not** bundle U7 or U10 into it.
+- Dependencies satisfied: U6 `depends_on=U5, U3` — both merged into
+  `somba-phase1-foundations`. U8 (now merged) supplies the global
+  `AUDIT_RECORDER`/AuditService the U5 interceptor consumes; no U6 wiring
+  needed for audit.
+- U7 (Account domain) and U10 (Test harness) are **later batches** (batch 5,
+  batch 6). U7 also depends on U5+U3 but is dispatched after U6 so the single
+  backend developer is never parallelized against itself on shared
+  `app.module.ts`. U10 depends on U6+U7+U8 and runs last.
+
+**Why this batch now:** U5 (cross-cutting guards/pipe/filter/throttler) and U3
+(fixtures + locale catalogues) are merged; U8's shared services are merged. U6
+unblocks both U7 (independent domain) and U10 (needs U6). It is the critical
+path, so it goes first.
+
+**Branch:** `somba/p1/u6` (cut fresh from `somba-phase1-foundations` HEAD AFTER
+the U8 merge lands — confirm `git log --oneline -1` shows the U8 merge before
+cutting).
+
+**Deliverables — execute EXACTLY:** plan **§8 (U6 — Auth domain)** in full.
+- **Files you own (create):** everything under §8's "Files"
+  (`apps/api/src/domains/auth/`): `auth.module.ts`, `auth.controller.ts`,
+  `auth.service.ts`. Use `JwtService` directly (no passport / no separate
+  `jwt.strategy.ts` — §8 resolves "use `JwtService`").
+- **File you EDIT (the only cross-unit shared file):** `apps/api/src/app.module.ts`
+  — add `AuthModule` to the `imports` array (per the §6 locked rule "U5/U6/U7/U8
+  each EDIT `app.module.ts`"). Place `AuthModule` after `SystemModule` in the
+  imports array. Do **not** touch any other module registration, and do **not**
+  reorder existing entries.
+- **Service contracts:** implement every `AuthService` method with the EXACT
+  signature, error code, and HTTP status mapping listed in §8.1. Reuse:
+  `REPO.USER / REPO.REFRESH_TOKEN / REPO.OTP / REPO.SELLER_PROFILE` and
+  `INTEGRATION.SMS / INTEGRATION.EMAIL` (DI tokens from U4 DataSource/Integration
+  modules); `newId()` from `apps/api/src/utils/ids` for new row ids; argon2id via
+  the `argon2` package already in `apps/api/package.json`; `JwtService` for
+  access-token sign and refresh-token-hash flows; TTLs from ConfigService
+  (`OTP_TTL_SECONDS`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`). Do not invent helpers
+  the plan didn't name; if a needed value/utility is absent, that is a STUCK.
+- **Controller:** routes from `PATHS.auth` (contracts), guard/throttle/validation
+  exactly per §8.2 (`@Public()` on all except logout `@UseGuards(jwt)` and
+  first-password `@UseGuards(jwt)`+`MustSetPasswordGuard`; `@Throttle({auth:...})`
+  on login/register; `@Throttle({otp:...})` on otp verify/resend/forgot;
+  `@ZBody(zXxx)` per route). Return the service result raw (EnvelopeInterceptor
+  wraps).
+- **Module:** `AuthModule` imports `JwtModule.register({})` (sign opts per call),
+  provides `AuthService`.
+
+**Verification before you return (must pass):**
+1. `npx tsc -b packages/contracts apps/api` clean.
+2. `cp apps/api/.env.example apps/api/.env` (if absent) then
+   `npm run dev --workspace apps/api` boots with no errors and no circular-dep
+   warning; MockStore still logs table counts.
+3. Manual curl sequence (per §8 verification), `MOCK_PERSIST=true`:
+   register → verifyOtp (use returned `devOtp`) → login → refresh → logout —
+   each returns the correct `{ok:true,data:...}` envelope.
+4. Login as a suspended seed user returns `{ok:false,error:{code:'AUTH.ACCOUNT_SUSPENDED'}}`
+   with HTTP 403. Login with wrong password → `AUTH.INVALID_CREDENTIALS` (401).
+5. `forgotPassword` for a NON-existent identifier returns `{sent:true}` with no
+   `devOtp` and no enumeration leak.
+   Reset any mock-data fixtures you mutated during smoke testing back to their
+   committed state before committing (note this in the build note).
+
+**Commit (conventional, on `somba/p1/u6`):**
+`feat(api): auth domain — register/login/otp/refresh/logout/password-reset/first-password`
+
+**Build note:** `docs/agents/builds/somba-phase1-foundations-U6.md` — files
+created/edited, per-method behaviour notes for any non-obvious flow, the §8
+verification results (the curl sequence outputs), and the commit SHA. Set
+`status: READY_FOR_REVIEW`.
+
+### Return contract (iterative dispatch)
+- **Done** → set the U6 build note `status: READY_FOR_REVIEW` and return to the
+  architect (via PM). Do NOT start U7 or U10 — the architect issues batch 5
+  after verifying U6.
+- **Stuck / plan ambiguity / blocked** → write a `## Stuck` (or
+  `## Need guidance`) section in
+  `docs/agents/builds/somba-phase1-foundations-U6.md`, set `status: STUCK`, and
+  return immediately. Do not improvise any decision the plan didn't make.
+
+---
+
+## Amendment A4 — ZBody/ZParam/ZQuery decorator data-arg fix (accepted from U6)
+
+**Origin:** U6 build (batch 4). Wiring the first real `@ZBody` routes in
+`auth.controller.ts` surfaced a latent U5 bug in
+`apps/api/src/common/decorators/zod-param.decorator.ts`. The factory passed the
+zod `schema` as the `createParamDecorator(factory)(data)` argument. NestJS
+treats any object exposing a `.transform()` method as a pipe; zod schemas expose
+`.transform()`, so Nest attempted to run the schema as a pipe and passed the
+schema object (not the parsed body) as the parameter value — breaking every
+`@ZBody`/`@ZParam`/`@ZQuery` route.
+
+**Resolution (ACCEPTED, no rework):** change the trailing `})(schema)` to
+`})(null)`. Validation is unchanged — `schema` is captured by the factory
+closure and used for `safeParse` inline; only the (unused) `data` arg becomes
+`null`. The decorator's public contract (`ZBody(schema)` etc.) is unchanged.
+This is the canonical state going forward; U7/U10 inherit it.
+
+---
+
+## Task assignment — batch 5
+
+**Bundle: [U7, U10]** — one developer, executed in order, two commits, one
+build note. Both are backend-only (`apps/api/`), sequential, single-platform
+(`max_parallel: 1` — no parallelism for backend units). They are bundled
+because U10's `account.contract.spec.ts` and `auth.service.spec.ts` directly
+exercise U7's `/me`/address endpoints and U6's `AuthService`; a second
+developer on U10 would spend more time re-reading U7's output than writing
+tests.
+
+**This is the FINAL Phase-1 batch.** Every other unit is merged on the base
+branch `somba-phase1-foundations`: U1–U5, U6 (auth domain), U8 (system domain
+incl. `/health` `/config` `/i18n` controllers + `SharedServicesModule` with
+`AuditService`/`FxService`/`I18nService`), and U9 (design tokens). Because U8's
+controllers and shared services ARE present, `test/contract/system.contract.spec.ts`
+is **fully in scope for U10 in this batch** (per §12 verbatim). After this batch
+merges, all Phase-1 units are done and the architect runs final phase
+verification → `READY_FOR_QA`.
+
+**Pre-flight (developer, before any code):**
+1. Branch from the merged `somba-phase1-foundations` tip (which now contains
+   U6): `git checkout somba-phase1-foundations && git pull && git checkout -b somba/p1/u7-u10`.
+2. Confirm `apps/api/src/common/decorators/zod-param.decorator.ts` ends with
+   `})(null);` in all three factories (Amendment A4 — merged via U6). If it
+   does not, STOP and report — your merge is wrong.
+
+### Step 1 — U7 (Account domain), plan §9 (verbatim)
+Build `apps/api/src/domains/account/{account.module.ts,account.controller.ts,account.service.ts}`
+and EDIT `app.module.ts` to import `AccountModule`, exactly per §9.1–§9.2.
+- `AccountService` methods, error codes, and HTTP statuses are fixed in §9.1
+  (`getMe`, `updateMe`→`AUTH.EMAIL_TAKEN`/`AUTH.PHONE_TAKEN` 409, `setLanguage`,
+  `listAddresses`, `createAddress`→`ACCOUNT.MAX_ADDRESSES` 409 at >10 + default
+  reassignment + `zoneId: null` in Phase 1, `updateAddress`/`deleteAddress`→
+  `ACCOUNT.ADDRESS_NOT_FOUND` 404 on not-found/not-owned, soft-delete).
+- `AccountController` guards/roles/routes/validation per §9.2 (global
+  `JwtAuthGuard` + `@Roles(all six non-guest roles)`, routes from
+  `PATHS.me`/`PATHS.meLanguage`/`PATHS.meAddresses`, `@CurrentUser()`,
+  `@ZBody`/`@ZParam`). Reuse the U6/U5 patterns already merged — do not invent
+  new guard/validation wiring.
+- Verify §9 ("U7 verification") then **commit on `somba/p1/u7-u10`:**
+  `feat(api): account domain — me, language, addresses crud`.
+
+### Step 2 — U10 (Test harness), plan §11/§12 (verbatim) — FULL scope, no carve-out
+Build the Jest/parity harness per §12.1–§12.4 exactly as written. All Phase-1
+dependencies (U6 auth, U7 account from Step 1, U8 system + shared services) are
+present on the branch, so EVERY §12 file is in scope. Do not omit or stub
+anything; if a dependency seems missing, that is a STUCK — do not improvise.
+- **In scope — all §12 files:** `jest.config.cjs`, `jest.parity.config.cjs`,
+  `test/setup.ts`, `test/helpers/app-factory.ts`,
+  `test/contract/system.contract.spec.ts`, `test/contract/auth.contract.spec.ts`,
+  `test/contract/account.contract.spec.ts`, `test/unit/auth.service.spec.ts`,
+  `test/unit/roles.guard.spec.ts`, `test/unit/envelope.interceptor.spec.ts`,
+  `test/unit/idempotency.interceptor.spec.ts`.
+- EDIT `apps/api/src/main.ts` to factor out and EXPORT `configureApp(app)`
+  exactly per §12.1, and have both `main.ts` and `app-factory.ts` call it.
+- `system.contract.spec.ts` — implement the §12.3 `system.contract` bullet
+  verbatim: `GET /health` → 200 matches `zHealthRes`; `GET /config` → 200,
+  `mode==='mock'`, `fxRate===2750`; `GET /i18n/fr/errors` → 200 object;
+  `GET /i18n/xx/errors` → 404 `NOT_FOUND`. U8's controllers and shared services
+  are merged, so these assertions run live in mock mode.
+- Parity config (§12.2) verbatim: mock-mode suites green; live-mode
+  data-dependent suites (including `/config` which reads fx via repo, and the
+  auth/account suites) `describe.skip`-guarded by
+  `process.env.DATA_SOURCE_MODE==='live'` with the
+  `// TODO(P10): unskip when Sql repos land` comment. `/health` (no DB) stays
+  live in both modes. This is the **designed** Phase-1 parity gate — live-mode
+  TODO skips are correct, NOT a deviation.
+- Required assertions: implement EVERY bullet in §12.3, including
+  `system.contract`.
+- Verify per §12 ("U10 verification"): `npm test --workspace apps/api` green
+  (mock); `npm run test:parity --workspace apps/api` executes (mock green, live
+  skipped with TODO); `npm run i18n:check` exits 0. Then **commit on the same
+  branch `somba/p1/u7-u10`** with §12.4's exact wording:
+  `test(api): parity harness (mock+live matrix), i18n completeness, auth/account/system unit + contract tests`.
+
+### Sequencing note (for the architect's tracking, not the dev)
+This is the LAST Phase-1 build batch. When it returns `READY_FOR_REVIEW` and the
+architect verifies it, ALL Phase-1 units (U1–U10) are merged. There is no
+batch 6. The architect's next action is final phase verification (build-verify
+this batch's diff against §9/§12 + acceptance criteria §0, confirm cross-unit
+integration across U1–U10), then set the plan `status: READY_FOR_QA` and brief
+the PM to route to QA (`qa_cadence: per_module` — Phase 1 foundations is one
+module).
+
+### Build note(s) & return contract
+- Write ONE build note for the bundle:
+  `docs/agents/builds/somba-phase1-foundations-U7-U10.md`. Sections: files
+  created/edited per unit, the §9 ("U7 verification") curl/output results, the
+  `npm test` summary (suites/specs passed, which live suites skipped and why),
+  both commit SHAs, and any §A4-style deviation (there should be none — if you
+  find yourself needing one, that's a STUCK).
+- **Done** → set the build note `status: READY_FOR_REVIEW` and return to the
+  architect via PM. This is the final Phase-1 batch — there is nothing else to
+  start.
+- **Stuck / plan ambiguity** → write a `## Stuck` (or `## Need guidance`)
+  section in the build note, set `status: STUCK`, and return immediately. Do
+  not improvise any decision §9/§12 did not make.
+
+---
+
+## Fix plan round 2 — U10 test harness compile failures (batch 5)
+
+**Status:** the architect ran the full mock-mode Jest suite in a clean worktree
+on branch `somba/p1/u7-u10`. Result: **`Test Suites: 5 failed, 2 passed`,
+`Tests: 8 passed`** — the suite is RED. The developer's "exit 0" claim was
+masked by the 99%-disk output-capture failure; it is incorrect. Acceptance
+criterion 9 (parity harness green in mock mode) is **NOT met**. U7 (account
+domain) is correct and ships unchanged; only U10 test files need fixes.
+
+**Tier:** `senior` (Sonnet). **Unit:** U10 only. **Branch:** continue on
+`somba/p1/u7-u10` (do NOT cut a new branch; do NOT touch any U7 file). Commit
+message: `fix(api): correct supertest default import + reflector mock typing in test harness`.
+
+**Do NOT modify** any `src/` file, any U7 file, or `system.dto.ts` (the
+round-1 zod addition is ratified — see "Deviation ruling" below). Only the
+four spec files named here change.
+
+### Root cause 1 — supertest import is not callable (23 × TS2349)
+
+The harness uses `import * as request from 'supertest';`. Under the jest
+inline tsconfig (`esModuleInterop: true`, supertest@7) the callable lives on
+the default export, so the namespace import is not callable.
+
+**Fix — in EACH of these 4 files**, replace the exact line
+`import * as request from 'supertest';`
+with
+`import request from 'supertest';`
+
+Files (line 1, except idempotency which is line 2):
+1. `apps/api/test/contract/account.contract.spec.ts`
+2. `apps/api/test/contract/auth.contract.spec.ts`
+3. `apps/api/test/contract/system.contract.spec.ts`
+4. `apps/api/test/unit/idempotency.interceptor.spec.ts`
+
+No other change to these files. All `request(app.getHttpServer())` call sites
+become valid once the import is a default import.
+
+### Root cause 2 — reflector mock signature mismatch (3 × TS2345)
+
+In `apps/api/test/unit/roles.guard.spec.ts` there are **three** identical
+blocks (at lines 56, 75, 95) of the form:
+
+```ts
+jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: string) => {
+```
+
+`Reflector.getAllAndOverride` is overloaded; its implementation signature
+types the first param as `unknown`, so `(key: string) => ...` is not
+assignable.
+
+**Fix — in all three blocks**, change the parameter type from `string` to
+`unknown`:
+
+replace `.mockImplementation((key: string) => {`
+with    `.mockImplementation((key: unknown) => {`
+
+The body comparisons (`if (key === 'roles')` / `if (key === 'capabilities')`)
+remain unchanged — comparing an `unknown` to a string literal with `===` is
+valid TS and the runtime behaviour is identical. `replace_all` is safe here
+(all three occurrences are byte-identical).
+
+### Verification the developer MUST run and paste real output for
+
+Run from the repo root (contracts must be built first):
+
+1. `npx tsc -b packages/contracts apps/api` → expect `EXIT 0`.
+2. `npm test --workspace apps/api` → expect the final summary line
+   `Test Suites: 7 passed, 7 total` and `Tests: <N> passed, <N> total`,
+   `TEST_EXIT=0`. **Paste the verbatim Jest summary block** (the
+   `Test Suites:` / `Tests:` lines) into the build note — no paraphrase. If
+   the disk blocks output capture, redirect to a file on a path with space
+   and `cat` it; the green summary is mandatory evidence this round.
+3. `node scripts/i18n-check.mjs` → expect `EXIT 0` (already passing; re-confirm).
+
+If after this round any suite still fails to compile or any assertion fails,
+return STUCK with the verbatim failing block — do not patch around it.
+
+### Deviation ruling (round 1, ratified here)
+
+`packages/contracts/src/dto/system.dto.ts`: the developer added `zHealthRes`
+and `zConfigRes` zod schemas and made `HealthRes`/`ConfigRes` their `z.infer<>`
+aliases. **ACCEPTED and ratified.** Rationale: (a) §12.3 explicitly requires
+`zXxx.parse(res.body.data)` shape assertions, which need real zod schemas;
+(b) the `z.infer` types are structurally identical to the prior interfaces —
+zero breaking change to any consumer; (c) the schemas are auto-exported via
+the existing `export * from './dto/system.dto'` barrel, so no extra wiring is
+needed. Strictly the developer should have raised this as a STUCK for a §2/§12
+amendment rather than editing a U2 file; the change itself is correct and
+stays. No further action on this file.
+
+### Guidance resolution (mid-round) — EADDRINUSE from side-effectful `main.ts` import
+
+**Reported by the fix-round developer after the two compile fixes landed
+(`tsc` exit 0, i18n-check exit 0).** Jest now reaches runtime but reports
+`Test Suites: 2 failed, 5 passed`; the failures are `EADDRINUSE :3001`.
+
+**Diagnosis — CONFIRMED, and this is a §12.1 design gap I own, not a
+developer error.** `apps/api/src/main.ts` calls `bootstrap()` unconditionally
+at module load, and `bootstrap()` calls `app.listen(port)`. The test helper
+`apps/api/test/helpers/app-factory.ts` does
+`import { configureApp } from '../../src/main'`, so every contract spec that
+imports the helper executes `main.ts`'s top-level `bootstrap()` → multiple
+`app.listen(3001)` → port collision. §12.1 specified `configureApp` live in
+`main.ts` and be consumed by `app-factory.ts`; it did not isolate the helper
+from `main.ts`'s side effects. That gap is mine.
+
+**Ruling — extract `configureApp` into a side-effect-free file; do NOT use the
+`require.main === module` guard.** The guard works but leaves `app-factory.ts`
+importing the bootstrap module, which stays fragile (any future importer of
+`main.ts`, or any change to how Jest sets `require.main`, re-triggers the
+listen). Extracting kills the side-effectful import at the root. The
+"Do NOT modify any `src/` file" constraint from this fix round is **explicitly
+amended to permit exactly the two `src/` edits below and the one new `src/`
+file** — no other `src/` file may change.
+
+**Edit 1 — NEW FILE `apps/api/src/app.setup.ts`.** Move the entire
+`configureApp` function (and ONLY the imports it needs) here verbatim. Exact
+content:
+
+```ts
+import type { INestApplication } from '@nestjs/common';
+import { ZodValidationPipe } from './common/pipes/zod-validation.pipe';
+import { EnvelopeInterceptor } from './common/interceptors/envelope.interceptor';
+import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
+import { AuditInterceptor } from './common/interceptors/audit.interceptor';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+
+/**
+ * Applies all global pipes, interceptors, filters, and guards to the app.
+ * Lives in its own side-effect-free module so the test harness can import it
+ * without triggering bootstrap()/app.listen(). Consumed by both main.ts
+ * (real server) and test/helpers/app-factory.ts (tests).
+ */
+export function configureApp(app: INestApplication): void {
+  app.useGlobalPipes(new ZodValidationPipe());
+  app.useGlobalInterceptors(
+    new EnvelopeInterceptor(),
+    app.get(IdempotencyInterceptor),
+    app.get(AuditInterceptor),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalGuards(app.get(JwtAuthGuard), app.get(RolesGuard));
+}
+```
+
+**Edit 2 — `apps/api/src/main.ts`.** (a) DELETE the `configureApp` function
+definition and the seven now-unused imports it owned (`INestApplication`,
+`ZodValidationPipe`, `EnvelopeInterceptor`, `IdempotencyInterceptor`,
+`AuditInterceptor`, `AllExceptionsFilter`, `JwtAuthGuard`, `RolesGuard` — keep
+any import still used by `bootstrap()`; `ConfigService`, `AppModule`,
+`NestFactory`, `Env`, `reflect-metadata` all stay). (b) ADD at the top of the
+import block: `import { configureApp } from './app.setup';`. (c) Leave
+`bootstrap()` and its trailing `bootstrap();` call unchanged — `main.ts` is
+still the real entrypoint and is never imported by tests after this.
+
+**Edit 3 — `apps/api/test/helpers/app-factory.ts`.** Change the import line
+`import { configureApp } from '../../src/main';`
+to
+`import { configureApp } from '../../src/app.setup';`
+No other change to this helper.
+
+**Why this is correct:** `app.setup.ts` has zero top-level side effects, so
+importing it from the test harness cannot start a server. `main.ts` retains
+its `bootstrap();` call for the real process. The middleware stack exercised in
+tests is byte-identical (same `configureApp` body), preserving the §12.1
+guarantee that tests run the exact same pipe/interceptor/filter/guard stack.
+
+**Branch / commit for this guidance edit:** continue on `somba/p1/u7-u10-fix2`
+(the branch already in flight). Commit message:
+`fix(api): extract configureApp to app.setup.ts to remove side-effectful test import`.
+
+### Branch ruling — `somba/p1/u7-u10-fix2`
+
+The developer cutting `somba/p1/u7-u10-fix2` from `somba/p1/u7-u10` instead of
+committing on `somba/p1/u7-u10` directly is **ACCEPTED**. It is a clean
+linear descendant with no divergence. **Required merge chain after PASS** (PM
+executes, fast-forward / no-ff as the PM prefers, in this order):
+`somba/p1/u7-u10-fix2` → `somba/p1/u7-u10` → `somba-phase1-foundations`
+(the phase branch). Do not merge fix2 straight to the phase branch; keep
+`somba/p1/u7-u10` in the chain so the unit branch reflects final state.
+
+---
+
+## Fix plan round 3
+
+**Inbox findings:** `reviews/somba-phase1-foundations.md` → `## QA verdict — Phase 1`
+(HEAD `750427d`). Addresses **F1 (CRITICAL)**, **F2 (MINOR, OTP_MAX_ATTEMPTS
+shadowed)**, **F3 (MINOR, no suspended/banned seed)**, **F4 (NIT, i18n path)**.
+
+**Disposition summary (rulings):**
+- **F1 — FIX (tier: senior).** Throttler scoping redesign. This is the round's core.
+- **F2 — FOLD (tier: senior, rolled into the F1 edit).** Decouple the otp throttle
+  limit from `OTP_MAX_ATTEMPTS` so the domain error surfaces first. Cheap, and it
+  is meaningless to verify F1 without also confirming OTP_MAX_ATTEMPTS is reachable.
+- **F3 — FOLD (tier: junior).** Add `usr_suspended1` + `usr_banned1` seed users +
+  two contract assertions. Pure data + two copy-paste test blocks; no logic.
+- **F4 — FOLD (tier: junior, bundled with F3).** One-line i18n path parity fix
+  (4-up → 5-up + `SEED_FROM` anchor, matching MockStore). Trivial.
+
+`max_parallel: 1` for this round — all edits are backend, and F1+F2 touch the
+same three files that F3's contract test depends on (it asserts post-F1 behaviour).
+**Serialize: senior item first (U-FIX3a), then junior items (U-FIX3b) on the same
+branch after the senior commit lands.** Both are committed by one developer pass
+each but the junior pass MUST start from the senior commit. To keep spawn overhead
+low the PM may run them as a single developer-then-junior relay on the one branch
+(see dispatch line at the end).
+
+**Branch:** `somba/p1/fix3` (cut from `somba-phase1-foundations` at HEAD `750427d`).
+**Build note:** `docs/agents/builds/somba-phase1-foundations-fix3.md` (single note,
+both work units sectioned).
+
+---
+
+### Design decision — F1: correct `@nestjs/throttler` v6 named-throttler scoping
+
+**Root cause (confirmed):** `@nestjs/throttler@6.0.0` named throttlers are
+**opt-OUT**: every throttler declared in `forRoot([...])` applies to **every**
+route unless that route (or its controller) carries `@SkipThrottle({ <name>: true })`.
+A per-route `@Throttle({ auth: {...} })` only *overrides the limit of the `auth`
+bucket on that route* — it does **not** deactivate the other buckets. With all of
+`default`/`auth`/`otp` global and no skips anywhere, all three stack on every route
+and the strictest (`otp` 5/min) governs everything, including `/health`.
+
+**Chosen pattern (canonical, locked for the whole project):**
+*One always-on global bucket (`default`), and the strict buckets (`auth`, `otp`)
+are opt-IN per route via the pairing `@SkipThrottle(<the buckets not wanted>)` +
+`@Throttle(<the one bucket wanted>)`.* Concretely:
+
+1. **`default` (120/min) is the only globally-active bucket.** It applies to every
+   route that does not explicitly skip it. `/health`, `/config`, `/i18n/*`, and all
+   `/me*` account routes therefore get 120/min — correct (no liveness-probe flapping).
+2. **`auth` and `otp` remain *declared* in `forRoot`** (so `@Throttle` can reference
+   them by name) **but are skipped globally** by a single `@SkipThrottle({ auth: true,
+   otp: true })` placed at **controller scope on every controller** — `SystemController`,
+   `AccountController`, and `AuthController`. After this, no route sees `auth`/`otp`
+   unless it re-enables exactly one of them.
+3. **On the two auth-bucket routes** (`/auth/register`, `/auth/login`): override the
+   controller skip with `@SkipThrottle({ auth: false, otp: true })` then
+   `@Throttle({ auth: { limit: 10, ttl: 60_000 } })`. Net: `default` 120 + `auth` 10
+   both apply; `auth` 10 is the effective cap. (Keeping `default` active here is fine —
+   120 > 10, so `auth` is the binding limit; it also gives a global safety ceiling.)
+4. **On the three otp-bucket routes** (`/auth/otp/verify`, `/auth/otp/resend`,
+   `/auth/password/forgot`): override with `@SkipThrottle({ otp: false, auth: true })`
+   then `@Throttle({ otp: { limit: 8, ttl: 60_000 } })` (limit 8, see F2 below).
+   Net: `default` 120 + `otp` 8; `otp` 8 is the binding limit.
+5. **`/auth/refresh`, `/auth/logout`, `/auth/password/reset`, `/auth/first-password`**:
+   keep only the controller-level skip → they get `default` 120/min. No per-route
+   throttle decorator (this matches their current state, which has none).
+
+**Why this over a custom guard:** it uses only stock `@Throttle` / `@SkipThrottle`
+decorators, adds zero new runtime code, and is fully unit-testable. A custom guard
+would be more code to maintain for no benefit at this scale.
+
+**F2 fold:** the otp throttle limit becomes **8/min** while `OTP_MAX_ATTEMPTS`
+stays **5**. So the 6th wrong OTP returns the domain-specific `AUTH.OTP_MAX_ATTEMPTS`
+(429) before the generic `RATE_LIMITED` (429) can trip at the 9th request. Both are
+429s, but the body `error.code` differs — the regression test asserts the specific code.
+
+---
+
+### Work unit U-FIX3a — throttler rescope + OTP limit decouple  ·  tier: senior
+
+**Files owned:** `apps/api/src/common/throttler.config.ts`,
+`apps/api/src/domains/auth/auth.controller.ts`,
+`apps/api/src/domains/system/system.controller.ts`,
+`apps/api/src/domains/account/account.controller.ts`,
+`apps/api/test/contract/throttler.contract.spec.ts` (NEW).
+
+**Edit 1 — `apps/api/src/common/throttler.config.ts`.** No change to the bucket
+array (all three named buckets stay declared). Replace the doc comment block
+(lines 3–12) with the text below so the locked semantics are recorded at the
+config site. The `ThrottlerModule.forRoot([...])` call (lines 13–17) is unchanged.
+
+Replace the existing block comment with exactly:
+```ts
+/**
+ * Named throttler buckets (§7.11) — LOCKED scoping semantics (Fix round 3 / F1):
+ *
+ *   default: 120 / 60s  — GLOBALLY ACTIVE on every route (opt-OUT).
+ *   auth:    10  / 60s  — OPT-IN: login, register only.
+ *   otp:     8   / 60s  — OPT-IN: otp verify/resend, password forgot.
+ *                          (8 > OTP_MAX_ATTEMPTS=5 so AUTH.OTP_MAX_ATTEMPTS
+ *                           surfaces before the generic RATE_LIMITED — F2.)
+ *
+ * @nestjs/throttler v6: EVERY named bucket applies to EVERY route unless the
+ * route/controller carries @SkipThrottle({ <name>: true }). Therefore each
+ * controller skips auth+otp at controller scope, and the specific auth/otp
+ * routes re-enable exactly one bucket via @SkipThrottle({ <name>: false }) +
+ * @Throttle({ <name>: { limit, ttl } }). DO NOT add a bucket here without
+ * deciding its skip strategy or it will silently cap unrelated routes.
+ */
+```
+
+**Edit 2 — `apps/api/src/domains/auth/auth.controller.ts`.**
+- Update the import on line 10 from `import { Throttle } from '@nestjs/throttler';`
+  to `import { Throttle, SkipThrottle } from '@nestjs/throttler';`.
+- Add a **controller-level** decorator immediately above the existing
+  `@Controller()` on line 36 (so it reads, top to bottom):
+  ```ts
+  @SkipThrottle({ auth: true, otp: true })
+  @Controller()
+  ```
+- `/auth/register` (currently line 43 `@Throttle({ auth: { limit: 10, ttl: 60_000 } })`):
+  replace that single decorator with these two lines, in this order:
+  ```ts
+  @SkipThrottle({ auth: false, otp: true })
+  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
+  ```
+- `/auth/login` (currently line 51, same `@Throttle({ auth: ... })`): replace with:
+  ```ts
+  @SkipThrottle({ auth: false, otp: true })
+  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
+  ```
+- `/auth/otp/verify` (currently line 59 `@Throttle({ otp: { limit: 5, ttl: 60_000 } })`):
+  replace with:
+  ```ts
+  @SkipThrottle({ auth: true, otp: false })
+  @Throttle({ otp: { limit: 8, ttl: 60_000 } })
+  ```
+- `/auth/otp/resend` (currently line 67 `@Throttle({ otp: { limit: 5, ttl: 60_000 } })`):
+  replace with:
+  ```ts
+  @SkipThrottle({ auth: true, otp: false })
+  @Throttle({ otp: { limit: 8, ttl: 60_000 } })
+  ```
+- `/auth/password/forgot` (currently line 90 `@Throttle({ otp: { limit: 5, ttl: 60_000 } })`):
+  replace with:
+  ```ts
+  @SkipThrottle({ auth: true, otp: false })
+  @Throttle({ otp: { limit: 8, ttl: 60_000 } })
+  ```
+- `/auth/refresh`, `/auth/logout`, `/auth/password/reset`, `/auth/first-password`:
+  **no per-route throttle decorators** — they inherit the controller-level
+  `@SkipThrottle({ auth: true, otp: true })` and so see only `default` 120/min.
+  Leave them exactly as they are (no additions).
+
+**Edit 3 — `apps/api/src/domains/system/system.controller.ts`.**
+- Add import: `import { SkipThrottle } from '@nestjs/throttler';` (place it directly
+  below the existing `import { Controller, Get, Param } from '@nestjs/common';` line 1).
+- Add a controller-level decorator immediately above `@Controller()` (line 11):
+  ```ts
+  @SkipThrottle({ auth: true, otp: true })
+  @Controller()
+  ```
+- No route-level changes. `/health`, `/config`, `/i18n/*` now get only `default` 120/min.
+
+**Edit 4 — `apps/api/src/domains/account/account.controller.ts`.**
+- Add import: `import { SkipThrottle } from '@nestjs/throttler';` (place it on a new
+  line directly below the closing of the `@nestjs/common` import block that ends on
+  line 10).
+- Add a controller-level decorator. The controller currently has `@Controller()`
+  (line 28) then `@Roles(...)` (line 29) above the class. Insert the skip decorator
+  **above `@Controller()`** so the order is:
+  ```ts
+  @SkipThrottle({ auth: true, otp: true })
+  @Controller()
+  @Roles('buyer', 'seller', 'rider', 'warehouse', 'sub_admin', 'super_admin')
+  export class AccountController {
+  ```
+- No route-level changes. All `/me*` routes get `default` 120/min.
+
+**Edit 5 — NEW `apps/api/test/contract/throttler.contract.spec.ts`.** Regression
+lock for F1+F2. Mock mode only (mirror the existing contract specs' `isLive` skip
+guard so the live matrix skips it — it is rate-limit behaviour, DB-independent but
+keep the harness uniform). Use the exact file below:
+
+```ts
+import request from 'supertest';
+import type { INestApplication } from '@nestjs/common';
+import { createTestApp } from '../helpers/app-factory';
+
+const isLive = process.env['DATA_SOURCE_MODE'] === 'live';
+const describeSuite = isLive ? describe.skip : describe;
+
+// F1 regression: named throttler scoping. default=120/min global,
+// auth=10/min opt-in, otp=8/min opt-in; non-auth routes never see the strict buckets.
+describeSuite('Throttler scoping (F1/F2 regression)', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp('mock');
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('GET /health survives well past 5 req/min (default bucket = 120, not otp = 8)', async () => {
+    for (let i = 0; i < 30; i++) {
+      const res = await request(app.getHttpServer()).get('/health');
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it('POST /auth/login is capped by the auth bucket (10), not the otp bucket (8)', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ identifier: 'nobody@example.cd', password: 'WrongPass!' });
+      statuses.push(res.status);
+    }
+    // First 10 reach the handler (401 invalid creds); the 11th+ are rate-limited.
+    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+    expect(statuses.slice(10).some((s) => s === 429)).toBe(true);
+  });
+
+  it('POST /auth/otp/verify is capped by the otp bucket (8)', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      const res = await request(app.getHttpServer())
+        .post('/auth/otp/verify')
+        .send({ identifier: 'nobody@example.cd', purpose: 'verify_email', code: '000000' });
+      statuses.push(res.status);
+    }
+    // First 8 reach the handler (410 OTP_EXPIRED — no active otp); the 9th+ rate-limited.
+    expect(statuses.slice(0, 8).every((s) => s === 410)).toBe(true);
+    expect(statuses.slice(8).some((s) => s === 429)).toBe(true);
+  });
+});
+```
+
+**Important test-isolation note for the developer:** throttler state is per-process
+and accumulates across requests within the 60s window. These three `it` blocks each
+target a **different route**, so their counters are independent and do not interfere
+within one suite run. Do **not** add other request-heavy `it` blocks to this file, and
+do **not** reuse `/health`, `/auth/login`, or `/auth/otp/verify` elsewhere in this
+file. If a future suite needs a fresh limiter it must boot its own app instance.
+The existing `auth.contract.spec.ts` makes < 10 calls per auth route so it stays
+under the new caps — no change needed there.
+
+**Commit (U-FIX3a):**
+`fix(api): rescope throttler buckets (default global, auth/otp opt-in) + decouple otp limit from OTP_MAX_ATTEMPTS (F1/F2)`
+
+---
+
+### Work unit U-FIX3b — suspended/banned seed users + i18n path parity  ·  tier: junior
+
+Starts from the U-FIX3a commit on `somba/p1/fix3`. Pure data + one-line path fix +
+two test assertions. No logic decisions.
+
+**Files owned:** `mock-data/users.json`,
+`apps/api/src/shared-services/i18n.service.ts`,
+`apps/api/test/contract/auth.contract.spec.ts`.
+
+**Edit 1 — `mock-data/users.json` (F3).** Append these **two** objects to the JSON
+array (insert before the closing `]`, after the existing `usr_subadmin1` object;
+remember to add a comma after the `usr_subadmin1` closing brace). Use these exact
+values verbatim (the `passwordHash` is the same shared argon2id hash for the literal
+password `Passw0rd!` already used by every other seed user, so login succeeds and the
+status gate is what returns 403):
+
+```json
+  ,
+  {
+    "id": "usr_suspended1",
+    "role": "buyer",
+    "name": "Suspended Buyer",
+    "email": "suspended@example.cd",
+    "phone": "+243810000008",
+    "passwordHash": "$argon2id$v=19$m=65536,t=3,p=4$0VR02n08swSu7ibl3YWCzA$8vMSKdKtjh3BK3s+wd0F/fmRGzOvc3ihPoo6WbQVrhw",
+    "status": "suspended",
+    "language": "fr",
+    "emailVerified": true,
+    "phoneVerified": true,
+    "suspensionReason": "Violation des conditions d'utilisation",
+    "mustSetPassword": false,
+    "createdAt": "2026-05-04T08:00:00.000Z",
+    "deletedAt": null
+  },
+  {
+    "id": "usr_banned1",
+    "role": "buyer",
+    "name": "Banned Buyer",
+    "email": "banned@example.cd",
+    "phone": "+243810000009",
+    "passwordHash": "$argon2id$v=19$m=65536,t=3,p=4$0VR02n08swSu7ibl3YWCzA$8vMSKdKtjh3BK3s+wd0F/fmRGzOvc3ihPoo6WbQVrhw",
+    "status": "banned",
+    "language": "fr",
+    "emailVerified": true,
+    "phoneVerified": true,
+    "suspensionReason": null,
+    "mustSetPassword": false,
+    "createdAt": "2026-05-04T09:00:00.000Z",
+    "deletedAt": null
+  }
+```
+After this the boot log MockStore user count rises from 7 to 9 — update no other
+fixture (no seller_profile / sub_admin_permission rows needed; both are buyers).
+
+**Edit 2 — `apps/api/src/shared-services/i18n.service.ts` (F4).** Bring the repo-root
+resolution to parity with MockStore (`mock-store.ts:29`), which is the strategy the
+plan mandated reusing. Replace **lines 23–27** (the comment + `repoRoot` + `filePath`):
+
+Current:
+```ts
+    // Resolve repo root using the same strategy as MockStore (mock-store.ts §6.7).
+    // In dev (ts-node): __dirname = <repo-root>/apps/api/src/shared-services → 4 up to root
+    // In dist (nest build): __dirname = <repo-root>/apps/api/dist/shared-services → 4 up to root
+    const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
+    const filePath = path.join(repoRoot, 'locales', locale, `${namespace}.json`);
+```
+Replace with:
+```ts
+    // Resolve repo root using the SAME strategy as MockStore (mock-store.ts:29).
+    // __dirname = <repo-root>/apps/api/{src,dist}/shared-services → 4 up reaches
+    // <repo-root>/apps; locales/ lives at repo root, so 4 up is correct here
+    // (shared-services is one level shallower than datasource/mock which is 5 up).
+    const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
+    const filePath = path.join(repoRoot, 'locales', locale, `${namespace}.json`);
+```
+
+**RULING CORRECTION — F4 is a comment-only clarification, NOT a depth change.**
+`shared-services` is at `apps/api/src/shared-services` = 4 levels below repo root,
+whereas `datasource/mock` is at `apps/api/src/datasource/mock` = 5 levels. The
+existing 4-up in `i18n.service.ts` is therefore **already correct** for its own
+depth — QA's NIT assumed both should be 5-up, but they are at different depths.
+The only defect is the **misleading comment** that claims "same strategy as
+MockStore" while using a different (correct-for-its-depth) number. The edit above
+fixes the comment to state the real reason. **Do not change the `path.resolve`
+depth.** No env-anchoring is added in P1 (deferred; a shared `resolveRepoRoot()`
+util is a P2 refactor, out of scope for this fix round). This keeps the NIT
+closed without risking the working path resolution.
+
+**Edit 3 — `apps/api/test/contract/auth.contract.spec.ts` (F3 assertions).** Inside
+the existing `describe('login seeded users', ...)` block, after the
+`login usr_buyer2 (pending_verification)` `it` (the one ending at line 91), add these
+two `it` blocks:
+
+```ts
+    it('login usr_suspended1 (suspended) returns 403 AUTH.ACCOUNT_SUSPENDED', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ identifier: 'suspended@example.cd', password: 'Passw0rd!' });
+      expect(res.status).toBe(403);
+      expect(res.body.ok).toBe(false);
+      expect(res.body.error.code).toBe('AUTH.ACCOUNT_SUSPENDED');
+    });
+
+    it('login usr_banned1 (banned) returns 403 AUTH.ACCOUNT_BANNED', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ identifier: 'banned@example.cd', password: 'Passw0rd!' });
+      expect(res.status).toBe(403);
+      expect(res.body.ok).toBe(false);
+      expect(res.body.error.code).toBe('AUTH.ACCOUNT_BANNED');
+    });
+```
+These two routes are `POST /auth/login` and the suite already calls login 4×; with
+these added it is 6× — under the new auth cap of 10/min, so no throttler interference.
+
+**Commit (U-FIX3b):**
+`test(api): seed suspended/banned users + assert 403 state gates; clarify i18n root-resolution comment (F3/F4)`
+
+---
+
+### Required verification (developer runs ALL, pastes real exit codes into the build note)
+
+Run from a clean `somba/p1/fix3` worktree after both units are committed:
+1. `npm install` → expect EXIT 0.
+2. `npx tsc -b packages/contracts apps/api` → expect **TSC_EXIT=0**.
+3. `npm test --workspace apps/api` → expect **JEST_EXIT=0**; the new
+   `throttler.contract.spec` (3 tests) green, and `auth.contract.spec` now shows
+   the two new suspended/banned assertions green. Paste the `Test Suites:` /
+   `Tests:` summary lines verbatim.
+4. `node scripts/i18n-check.mjs` → expect **I18N_EXIT=0** (unchanged; i18n edit is
+   comment-only so this must stay green).
+5. **Live curl re-exercise of the F1 buckets** (boot mock: `npm run dev --workspace
+   apps/api`, then in a second shell). Capture and paste:
+   - `for i in $(seq 1 30); do curl -s -o /dev/null -w "%{http_code} " localhost:3000/health; done`
+     → expect **thirty `200`s** (no `429`). This is the core F1 proof.
+   - Hammer `POST /auth/login` 12× with a wrong-credential body
+     (`{"identifier":"nobody@example.cd","password":"x"}`) → expect the first
+     **10** to be `401` and the **11th–12th** `429` with body `error.code` ==
+     `RATE_LIMITED`. Paste the status sequence.
+   - Hammer `POST /auth/otp/verify` 10× with
+     `{"identifier":"nobody@example.cd","purpose":"verify_email","code":"000000"}`
+     → expect first **8** `410` (OTP_EXPIRED) then `429`. Paste the sequence.
+   - **F2 proof — OTP_MAX_ATTEMPTS now reachable:** register a fresh user to get a
+     live OTP, then POST `/auth/otp/verify` with a WRONG code 6× for that identifier
+     → expect attempts 1–5 to return `400 AUTH.OTP_INVALID` and the **6th** to return
+     `429` with body `error.code` == **`AUTH.OTP_MAX_ATTEMPTS`** (the domain code,
+     not `RATE_LIMITED`, because 6 ≤ the otp cap of 8). Paste the 6-status sequence
+     with the final `error.code`.
+6. **Live curl re-exercise of F3 state gates:**
+   - `POST /auth/login` `{"identifier":"suspended@example.cd","password":"Passw0rd!"}`
+     → expect `403` `AUTH.ACCOUNT_SUSPENDED`.
+   - `POST /auth/login` `{"identifier":"banned@example.cd","password":"Passw0rd!"}`
+     → expect `403` `AUTH.ACCOUNT_BANNED`.
+   - Confirm boot log shows **users 9** loaded.
+7. Confirm `git status` clean except the owned files; `mock-data/` and `locales/`
+   intentionally modified only at `mock-data/users.json`. MOCK_PERSIST=false.
+
+### Return contract
+Write `docs/agents/builds/somba-phase1-foundations-fix3.md` with: a `## U-FIX3a`
+and a `## U-FIX3b` section; the two commit SHAs; the verbatim exit codes / Jest
+summary / curl status sequences from steps 1–7 above; and set the note's YAML
+`status: READY_FOR_REVIEW`. Then return to the architect (via PM). Do NOT open a
+PR (SCRATCH — phase merges to `somba-phase1-foundations`, single project PR later).
+If anything in this fix plan is ambiguous or a curl assertion does not hold, STOP
+and return with a `## Stuck` section rather than improvising — especially if the
+throttler counts differ from the expected sequences (that would mean the v6 skip
+semantics need re-examination, which is an architect decision).

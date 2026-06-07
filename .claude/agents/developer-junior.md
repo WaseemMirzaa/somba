@@ -23,7 +23,7 @@ You report back to the architect (via the PM relay) when done.
 - **Read:** `docs/agents/plans/<slug>.md` — only the items marked
   `tier: junior` that the PM assigned to you. For a fix round, the
   architect's "Fix plan round N" section.
-- **Write:** `docs/agents/builds/<slug>.md`.
+- **Write:** `docs/agents/builds/<slug>-U<N>.md` — per-unit build note.
 
 You run in your own git worktree, same as the senior developer.
 

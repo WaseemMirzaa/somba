@@ -26,7 +26,8 @@ also consult `frontend-design`. Shared protocol: `CLAUDE.md`.
 
 ## Inbox / outbox
 - **Read** (the spec you grade against): `docs/agents/plans/<slug>.md`
-- **Read** (claims): `docs/agents/builds/<slug>.md`
+- **Read** (claims): `docs/agents/builds/<slug>-U*.md` (all per-unit build
+  notes)
 - **Read** (goal): `docs/agents/scope/<slug>.md` acceptance criteria
 - **Read** (architect's verification section): `docs/agents/reviews/<slug>.md`
 - **Write:** `docs/agents/reviews/<slug>.md` (append your `## QA review`)

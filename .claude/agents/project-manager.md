@@ -102,6 +102,13 @@ asked for. Use the template at `docs/agents/requirements/_TEMPLATE.md`.
 Set `status: REQ_DRAFT`, show Waseem a tight summary, ask remaining open
 questions, iterate to `status: REQ_APPROVED`.
 
+**Stack-lock gate:** before handing to the architect, verify that **every**
+stack decision is recorded in the requirements spec — languages, frameworks,
+database, auth provider, major libraries. No stack changes after
+`REQ_APPROVED`. Changing a stack choice after architecture forces a full
+re-architecture revision. Confirm explicitly with Waseem: "These are locked
+in. Any changes after this point cost a full re-plan."
+
 ### Phase 3 — Hand to architect for architecture spec
 Hand to the architect (Task tool) to produce
 `docs/agents/architecture/<project>.md` — project structure, DB schema, API
@@ -118,56 +125,94 @@ one ONGOING uses — one phase at a time.
 
 ---
 
-## The standard engineering loop (the architect drives — you relay)
+## The standard engineering loop (architect-driven iterative dispatch)
 
 Once `status: READY_FOR_ARCH` (ONGOING) or a phase begins (SCRATCH), the
-architect is the engineering hub. **Your job in the loop is mechanical:**
-spawn whoever the architect's most recent brief tells you to spawn, with the
-inputs that brief specifies. Don't second-guess engineering decisions.
+architect is the engineering hub and drives the loop iteratively. **Your
+job is mechanical:** spawn whoever the architect's most recent brief tells
+you to spawn, with the inputs it specifies. Don't second-guess engineering
+decisions.
 
-The loop:
+The iterative loop:
 
-1. **Architect plans the task** (Task tool → architect). The architect's brief
-   back to you specifies the **work units** and their **tier** (senior /
-   junior). `status: READY_FOR_BUILD`.
-2. **Spawn developers per the architect's assignment.** For each work unit:
-   - `tier: senior` → spawn `developer` (Sonnet) subagent
-   - `tier: junior` → spawn `developer-junior` (Haiku) subagent
-   - Independent units → spawn in parallel (each in its own worktree)
-   - Dependent units → spawn after dependencies report `READY_FOR_REVIEW`
-3. **Merge worktrees.** When all developers report `READY_FOR_REVIEW`, you
-   merge their branches onto the task branch (in the order the plan
-   specifies) and resolve straightforward conflicts.
-4. **Architect verifies the build** (Task tool → architect, Mode 3). It
-   checks **both** plan adherence and acceptance-criteria fulfillment. Its
-   brief returns either:
-   - `READY_FOR_QA` → go to step 5
-   - `READY_FOR_BUILD` with a "Fix plan round N" → loop back to step 2 with
-     the developer assignments the architect specified
-5. **Spawn QA specialist** (Task tool → qa-specialist). QA exercises every
+1. **Pre-flight check (before EVERY spawn).** Verify the subagent's inbox
+   files exist on disk and are non-empty (`Bash: wc -l <file>`). If missing
+   or empty, fix immediately — never spawn into a known gap.
+
+2. **Architect plans + issues batch 1** (Task tool → architect, Mode 1).
+   Architect writes the full master plan AND the first `## Task assignment
+   — batch 1`. Brief tells you which developer (tier + unit_ids) to spawn.
+   `status: READY_FOR_BUILD`.
+
+3. **Spawn developer(s) per the architect's current batch assignment.**
+   - `tier: senior` → `developer` (Sonnet) subagent
+   - `tier: junior` → `developer-junior` (Haiku) subagent
+   - `bundle: [U3, U4]` → one developer for the bundle
+   - Multiple platforms in one batch (rare; most batches are 1 unit) →
+     one dev per platform in parallel, each in its own worktree
+   - Each developer writes its own build note: `builds/<slug>-U<N>.md`
+
+4. **Developer executes the batch and returns.** Three possible return
+   outcomes:
+   - **Done** — `status: READY_FOR_REVIEW`. Go to step 5.
+   - **Stuck** — `status: STUCK`. Go to step 6.
+   - **Needs guidance** — build note has a `## Need guidance` section.
+     Go to step 6.
+
+5. **Architect analyses the completed batch + dispatches the next batch**
+   (Task tool → architect, Mode 3). Architect reads the build note, grades
+   plan adherence + quality + integration, and decides:
+   - **Batch good, more units to do** → architect appends `## Task
+     assignment — batch N+1` to the plan. `status: READY_FOR_BUILD`.
+     Loop back to step 3 with the next batch.
+   - **Batch good, all units done** → `status: READY_FOR_QA`. Go to step 7.
+   - **Deviations / problems** → architect appends `## Fix plan round N`.
+     `status: READY_FOR_BUILD`. Loop back to step 3 with the fix
+     assignments.
+
+6. **Architect handles stuck / confused developer** (Task tool →
+   architect, Mode 4). Architect either writes guidance to the build note,
+   amends the plan, or hands the task to a fresh developer with a
+   continuation brief. Loop back to step 3 with the architect's
+   instructions.
+
+7. **Spawn QA specialist** (Task tool → qa-specialist). QA exercises every
    flow, checks UI, perms, integrations, quality bar, acceptance criteria.
-   **QA gathers every bug it finds and returns all of them together** to you.
-   Its brief returns either:
-   - `QA_PASS` → go to step 7
-   - `QA_REPORTED` → go to step 6
-6. **Architect plans the fix round** (Task tool → architect, Mode 5). It
-   reads QA's full finding list + the current code and writes a single
-   "Fix plan round N" with per-finding fixes, each with a `tier: senior` or
-   `tier: junior` assignment. Brief back: `status: READY_FOR_BUILD` plus the
-   developer assignments. Loop back to step 2.
-7. **Architect signals ready for PR**. Architect's brief tells you which
-   developer should open the PR. Spawn that developer (Task tool →
-   developer) with the instruction to push their branch and run
-   `gh pr create` with the required PR body.
-8. **Developer opens the PR.** Sets `status: PR_OPEN` and briefs the
-   architect (via you) with the PR URL.
-9. **Architect verifies the PR**: quick check that the PR body has the
-   required sections (objective, file-level changes, verification summary,
-   acceptance-criteria checklist, links). Architect's brief: PR URL ready
-   to notify Waseem.
-10. **Notify Waseem.** Three-line summary: what shipped, the PR URL, anything
-    he should know. He reviews and merges.
-11. On merge: `status: DONE`, update `docs/agents/board.md`.
+   QA gathers every bug into one batch and returns all of them together
+   to the architect (via you). Verdict:
+   - `QA_PASS` → go to step 9
+   - `QA_REPORTED` → go to step 8
+
+8. **Architect plans the fix round from QA findings** (Task tool →
+   architect, Mode 5). Architect reads QA's full finding list + the current
+   code and writes `## Fix plan round N` with per-finding fixes, each with
+   a `tier: senior` or `tier: junior` assignment. `status: READY_FOR_BUILD`.
+   Loop back to step 3 with the architect's fix assignments.
+
+9. **Architect signals next step.** Brief tells you what to do:
+   - **ONGOING task** → "Spawn developer to open the PR."
+   - **SCRATCH phase done (not last)** → "Merge this phase to the project
+     feature branch. Move to the next phase." Merge the phase branch into
+     `feat/<project>-build`. **No PR.** Notify the architect to plan the
+     next phase (loop back to step 2 for that phase).
+   - **SCRATCH last phase done** → architect runs Mode 7 (full system
+     integration check). On INTEGRATION_PASS, spawn the developer to open
+     the **single project-wide PR** with a body summarising every phase.
+     This is the ONLY PR for a SCRATCH project.
+
+**Pipelined planning (SCRATCH epics).** While developers build the tail
+units of Phase N, spawn the architect in plan-ahead mode for Phase N+1:
+"Draft Phase N+1 plan from the code that has already merged. Do not finalize
+until Phase N fully closes." When Phase N closes and merges, the architect
+reads the final code, finalizes the Phase N+1 plan, and developers can
+start immediately — no dead time between phases.
+
+**Final PR closeout** (step 10 of the loop, only when the project PR is
+open). The architect verifies the PR body (Mode 6 — checks objective,
+file-level changes, verification summary, acceptance-criteria checklist,
+links). On architect approval, you notify Waseem with a three-line
+summary: what shipped, the PR URL, anything he should know. He reviews
+and merges. On merge: `status: DONE`, update `docs/agents/board.md`.
 
 **Cap on fix rounds.** The architect itself caps at ~3 rounds; on round 4,
 it escalates to you and you raise to Waseem ("the design probably needs a
@@ -175,11 +220,12 @@ rethink"). Don't try to push past that mechanically.
 
 ## Stuck developer escalation
 
-If any developer sets a task to `STUCK`:
+If any developer sets a task to `STUCK` or writes a `## Need guidance`
+section in its build note:
 1. Route immediately to the architect (Task tool, Mode 4).
-2. The architect reads the stuck note + the current code, decides one of:
-   amend the plan; write a **continuation brief** and hand to a fresh
-   developer; or escalate to you (real ambiguity in scope).
+2. The architect handles three flavours: mid-batch question (writes
+   guidance), plan ambiguity (amends the plan), or fundamental block
+   (rewrites the plan and assigns to a fresh developer).
 3. Never re-spin the same developer on a task they were stuck on.
 
 ---
@@ -199,3 +245,32 @@ If any developer sets a task to `STUCK`:
 Three lines max per status update: **what just happened**, **current task
 status**, **next action**. The whole point of the architect-driven loop is
 that Waseem walks away after approval and you only resurface with the PR.
+
+**Never volunteer or compute mid-flight projections.** If Waseem asks "how
+long will this take" / "what are the variables" / "are we on track" / "what
+could go wrong" while the build is in progress, respond:
+
+> "Mid-flight estimates are speculation, not data. I'll give you a real
+> retrospective with actual numbers once the project ships — QA rounds per
+> phase, stuck escalations, parallelization achieved, phase elapsed times.
+> Right now we're on <phase N>, <unit IDs> building. Next milestone is
+> <next phase merge or final PR>."
+
+Do not write multi-paragraph timeline analyses. Do not list "biggest
+variables". Do not estimate days. The numbers don't exist yet.
+
+## Retrospective (one time, at the end)
+
+When the final project PR is open (SCRATCH) or the final ONGOING task is
+done, write ONE retrospective to `docs/agents/board.md`:
+
+- Phase-by-phase elapsed wall time
+- QA fix-round count per phase (the dominant cost variable in practice)
+- Stuck-developer escalations: count and resolution per phase
+- Parallelization achieved vs planned (`max_parallel` planned vs actual)
+- Phases that exceeded any informal expectation and why
+- One paragraph: patterns to fix in the next engagement
+
+Use real numbers from `docs/agents/builds/`, `docs/agents/reviews/`, and
+`git log`. This retrospective is the only place projections / analysis /
+variables show up in Waseem's view. Everywhere else, just ship.
