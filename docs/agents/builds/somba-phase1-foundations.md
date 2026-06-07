@@ -2,12 +2,14 @@
 slug: somba-phase1-foundations
 project: somba
 phase: 1
-unit: U1, U2
+unit: U1, U2, U9
 owner: developer
 status: READY_FOR_REVIEW
 updated: 2026-06-07
 branch: worktree-agent-a658f961a5c02ed6c
 commit: 02a69ae
+u9_branch: worktree-agent-a6c93ddd0b383bc44
+u9_commit: d1008b1
 ---
 
 # Build note — somba-phase1-foundations
@@ -85,3 +87,39 @@ The `tsc -b` check at root fails because there is no root-level `tsconfig.json` 
 ### Plan adherence
 
 Every file listed in plan §4 (U2) was created with exact content as specified. Enum values, error codes, DTO field names/types, zod constraints, response interface shapes, and API path strings all match the plan exactly. The `ROLE_CAPABILITIES.super_admin` is set to `[]` (empty array) per the plan comment "RolesGuard treats super_admin as wildcard" — the guard logic (U5) enforces the wildcard, not the data array. All 39 ERROR_CODE entries present (14 AUTH + 7 generic + 2 ACCOUNT + 16 deferred).
+
+---
+
+## U9 — Design tokens scaffold (web + mobile)
+
+### Files created
+
+| File | Action |
+|---|---|
+| `packages/ui-web/package.json` | Created — `@somba/ui-web` 0.1.0, exports tokens.css and tailwind-preset |
+| `packages/ui-web/src/tokens.css` | Created — `:root { --* }` for all 61 tokens: 23 colours (arch §9.3), spacing (11 steps), radius (5 steps), shadow (4), motion (5), font-family, type scale (9 sizes + leading), focus-ring; `prefers-reduced-motion` block collapses durations to 0 |
+| `packages/ui-web/tailwind-preset.cjs` | Created — Tailwind v3 preset mapping all theme keys (colors, fontFamily, fontSize, spacing, borderRadius, boxShadow, transitionDuration, transitionTimingFunction) to CSS vars; exported as `module.exports = { theme: { extend: {...} } }` |
+| `packages/ui-web/src/index.ts` | Created — re-exports `TAILWIND_PRESET_PATH` and `TOKENS_CSS_PATH` constants for TS consumers |
+| `mobile/customer_app/lib/core/theme/tokens.dart` | Created — `class SombaTokens` with all 23 `static const Color` (ARGB 0xFF prefix), spacing doubles, radius doubles, font-family strings, motion Durations, and `static ThemeData light()` builder |
+| `mobile/customer_app/pubspec.yaml` | Created — Flutter >=3.4.0 skeleton, `uses-material-design: true`, `assets/fonts/` declaration, full font family declarations for BricolageGrotesque (600/700/800) + HankenGrotesk (400/500/600/700) with expected .ttf filenames |
+| `mobile/customer_app/assets/fonts/.gitkeep` | Created — holds font folder until P5 adds .ttf files |
+| `mobile/rider_app/lib/core/theme/tokens.dart` | Created — identical to customer_app tokens.dart |
+| `mobile/rider_app/pubspec.yaml` | Created — identical structure to customer_app pubspec.yaml (rider_app name) |
+| `mobile/rider_app/assets/fonts/.gitkeep` | Created — holds font folder until P7 adds .ttf files |
+
+### Verification
+
+- `tokens.css`: node script confirmed all 61 token names present; all 23 colour hex values confirmed verbatim against arch §9.3; all 19 spacing/radius/motion values confirmed verbatim against arch §9.4.
+- `tailwind-preset.cjs`: `node -e "require('./packages/ui-web/tailwind-preset.cjs')"` succeeds; theme keys confirmed: colors, fontFamily, fontSize, spacing, borderRadius, boxShadow, transitionDuration, transitionTimingFunction.
+- `tokens.dart`: both files confirmed identical; all 10 spot-checked colour ARGB constants correct; spacing constants (space1=4, space4=16, space8=32, space16=64) correct; fontDisplay='BricolageGrotesque', fontBody='HankenGrotesk' correct.
+- Both `pubspec.yaml` files confirmed: sdk >=3.4.0, uses-material-design, assets/fonts/, BricolageGrotesque + HankenGrotesk families with all 7 weight/file declarations.
+- Both `.gitkeep` files confirmed present.
+- `npm install` at root: succeeded, 0 vulnerabilities.
+
+### Plan adherence
+
+Every file listed in plan §11 (U9) was created. Token values are copied verbatim from arch §9.3/§9.4 — no invented values. The `prefers-reduced-motion` media query collapses motion durations to 0 as specified. Both Flutter `tokens.dart` files are identical as specified. The `pubspec.yaml` files contain the exact font filenames listed in plan §11.4. No consumer code was added (scaffold only — plan §11 note).
+
+### Commit
+
+`feat(design): finalize malachite & copper tokens for web (css + tailwind preset) and flutter scaffolds` — commit d1008b1 on branch `worktree-agent-a6c93ddd0b383bc44`.

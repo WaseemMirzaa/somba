@@ -1,0 +1,148 @@
+/**
+ * Somba&Teka — "Malachite & Copper" design tokens
+ * Canonical CSS custom properties — all values are final (arch §9, amendment A2).
+ * Web apps import this file and reference `var(--token-name)` only;
+ * no raw hex or arbitrary spacing values anywhere in app code.
+ */
+
+:root {
+  /* ================================================================
+   * TYPOGRAPHY — font families (arch §9.2)
+   * ================================================================ */
+  --font-display: "Bricolage Grotesque", "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+
+  /* ================================================================
+   * TYPOGRAPHY — type scale (arch §9.2): --text-* size (rem) + --leading-* line-height
+   * ================================================================ */
+  --text-xs: 0.75rem;
+  --leading-xs: 1.4;
+
+  --text-sm: 0.875rem;
+  --leading-sm: 1.45;
+
+  --text-base: 1.0rem;
+  --leading-base: 1.55;
+
+  --text-md: 1.125rem;
+  --leading-md: 1.5;
+
+  --text-lg: 1.25rem;
+  --leading-lg: 1.4;
+
+  --text-xl: 1.5rem;
+  --leading-xl: 1.3;
+
+  --text-2xl: 1.875rem;
+  --leading-2xl: 1.25;
+
+  --text-3xl: 2.25rem;
+  --leading-3xl: 1.2;
+
+  --text-4xl: 3.0rem;
+  --leading-4xl: 1.15;
+
+  /* ================================================================
+   * COLOURS — brand & neutrals (arch §9.3)
+   * ================================================================ */
+
+  /* Primary — Malachite */
+  --color-primary: #0B5C45;
+  --color-primary-hover: #094B38;
+  --color-primary-soft: #E4F0EB;
+
+  /* Accent — Copper */
+  --color-accent: #B5651D;
+  --color-accent-hover: #964F12;
+  --color-accent-soft: #F7E9DA;
+
+  /* Ink / text */
+  --color-ink: #16201C;
+  --color-ink-2: #3D4B45;
+  --color-muted: #6B7B73;
+
+  /* Structure */
+  --color-line: #E3E8E5;
+  --color-surface: #FFFFFF;
+  --color-bg: #F6F8F7;
+  --color-bg-inverse: #0B1714;
+
+  /* On-colour (text/icon over filled surfaces) */
+  --color-on-primary: #FFFFFF;
+  --color-on-accent: #FFFFFF;
+
+  /* ================================================================
+   * COLOURS — semantic / status (arch §9.3)
+   * ================================================================ */
+  --color-success: #1E8E5A;
+  --color-success-soft: #E3F2EA;
+
+  --color-warning: #C8881A;
+  --color-warning-soft: #FBF0DA;
+
+  --color-danger: #C2401C;
+  --color-danger-soft: #F8E4DC;
+
+  --color-info: #1F6F8B;
+  --color-info-soft: #E1EFF3;
+
+  --color-neutral: #6B7B73;
+  --color-neutral-soft: #EEF1EF;
+
+  /* ================================================================
+   * SPACING — 4-pt scale, px (arch §9.4)
+   * ================================================================ */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ================================================================
+   * BORDER RADIUS (arch §9.4)
+   * ================================================================ */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* ================================================================
+   * SHADOWS (arch §9.4)
+   * ================================================================ */
+  --shadow-xs: 0 1px 2px rgba(11, 23, 20, 0.06);
+  --shadow-sm: 0 2px 6px rgba(11, 23, 20, 0.08);
+  --shadow-md: 0 8px 24px rgba(11, 23, 20, 0.12);
+  --shadow-lg: 0 16px 48px rgba(11, 23, 20, 0.18);
+
+  /* ================================================================
+   * MOTION (arch §9.4)
+   * ================================================================ */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+
+  --motion-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-emphasis: cubic-bezier(0.2, 0, 0, 1.2);
+
+  /* ================================================================
+   * FOCUS RING (arch §9.4 — a11y, copper at 40%, offset 2px)
+   * ================================================================ */
+  --focus-ring: 0 0 0 3px rgba(181, 101, 29, 0.40);
+  --focus-ring-offset: 2px;
+}
+
+/* Respect prefers-reduced-motion — durations collapse to 0 (arch §9.4) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}

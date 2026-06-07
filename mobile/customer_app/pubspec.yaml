@@ -1,0 +1,51 @@
+name: customer_app
+description: Somba&Teka Customer App — Flutter (Phase 1 skeleton)
+
+# Requires Flutter SDK >=3.4.0
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.4.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+
+  # Font asset folder — actual .ttf files are added in P5 (Phase 5).
+  # Expected font files (place in assets/fonts/ before P5 build):
+  #   BricolageGrotesque-SemiBold.ttf   (weight 600)
+  #   BricolageGrotesque-Bold.ttf       (weight 700)
+  #   BricolageGrotesque-ExtraBold.ttf  (weight 800)
+  #   HankenGrotesk-Regular.ttf         (weight 400)
+  #   HankenGrotesk-Medium.ttf          (weight 500)
+  #   HankenGrotesk-SemiBold.ttf        (weight 600)
+  #   HankenGrotesk-Bold.ttf            (weight 700)
+  assets:
+    - assets/fonts/
+
+  fonts:
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BricolageGrotesque-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BricolageGrotesque-ExtraBold.ttf
+          weight: 800
+
+    - family: HankenGrotesk
+      fonts:
+        - asset: assets/fonts/HankenGrotesk-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/HankenGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HankenGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HankenGrotesk-Bold.ttf
+          weight: 700
