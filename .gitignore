@@ -40,3 +40,6 @@ coverage/
 !.env.example
 mobile/**/.dart_tool/
 mobile/**/build/
+
+# agent worktrees
+.claude/worktrees/
