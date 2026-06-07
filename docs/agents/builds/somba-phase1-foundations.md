@@ -2,7 +2,7 @@
 slug: somba-phase1-foundations
 project: somba
 phase: 1
-unit: U1, U2, U9
+unit: U1, U2, U4, U9
 owner: developer
 status: READY_FOR_REVIEW
 updated: 2026-06-07
@@ -10,6 +10,8 @@ branch: worktree-agent-a658f961a5c02ed6c
 commit: 02a69ae
 u9_branch: worktree-agent-a6c93ddd0b383bc44
 u9_commit: d1008b1
+u4_branch: worktree-agent-a614cf02bd94883b9
+u4_commit: 7a3021d
 ---
 
 # Build note — somba-phase1-foundations
@@ -123,3 +125,85 @@ Every file listed in plan §11 (U9) was created. Token values are copied verbati
 ### Commit
 
 `feat(design): finalize malachite & copper tokens for web (css + tailwind preset) and flutter scaffolds` — commit d1008b1 on branch `worktree-agent-a6c93ddd0b383bc44`.
+
+---
+
+## U4 — API Bootstrap + ConfigModule + DataSourceModule + IntegrationModule
+
+**Branch:** `worktree-agent-a614cf02bd94883b9`
+**Commit:** `7a3021d`
+**Conventional commit:** `feat(api): nestjs bootstrap, config module, dual-mode datasource + integration factories (mock bound, sql/real stubs)`
+
+### Files created
+
+| File | Action |
+|---|---|
+| `apps/api/package.json` | Created — `@somba/api` 0.1.0, all dependencies as specified in plan §6.1 |
+| `apps/api/tsconfig.json` | Created — extends base, outDir dist, rootDir src, paths override to use contracts dist |
+| `apps/api/tsconfig.build.json` | Created — extends tsconfig.json, excludes test/spec files |
+| `apps/api/nest-cli.json` | Created — `@nestjs/schematics` collection, sourceRoot src |
+| `apps/api/.env.example` | Created — all 18 env keys with Phase-1 defaults as specified in plan §6.3 |
+| `apps/api/src/main.ts` | Created — NestFactory bootstrap, CORS config, TODO(U5) comments for global guards/pipes/filters |
+| `apps/api/src/app.module.ts` | Created — imports AppConfigModule, ScheduleModule, DataSourceModule, IntegrationModule; append-only comment placeholders for U5/U6/U7/U8 |
+| `apps/api/src/config/constants.ts` | Created — REPO (10 Symbol tokens) and INTEGRATION (3 Symbol tokens) as specified §6.5 |
+| `apps/api/src/config/env.validation.ts` | Created — zod schema for all 18 env keys; `validateEnv` function used as ConfigModule.validate |
+| `apps/api/src/config/app-config.module.ts` | Created — ConfigModule.forRoot({ isGlobal:true, validate: validateEnv }) |
+| `apps/api/src/datasource/interfaces/base.repository.interface.ts` | Created — `IBaseRepository<T>` with 6 methods as specified §6.6 |
+| `apps/api/src/datasource/interfaces/user.repository.interface.ts` | Created — `User` entity + `IUserRepository` with `findByIdentifier` |
+| `apps/api/src/datasource/interfaces/refresh-token.repository.interface.ts` | Created — `RefreshToken` entity + `IRefreshTokenRepository` with `findByHash`, `revokeAllForUser` |
+| `apps/api/src/datasource/interfaces/otp.repository.interface.ts` | Created — `Otp` entity + `IOtpRepository` with `findActive` |
+| `apps/api/src/datasource/interfaces/seller-profile.repository.interface.ts` | Created — `SellerProfile` entity + `ISellerProfileRepository` |
+| `apps/api/src/datasource/interfaces/address.repository.interface.ts` | Created — `Address` entity + `IAddressRepository` |
+| `apps/api/src/datasource/interfaces/sub-admin-perm.repository.interface.ts` | Created — `SubAdminPerm` entity + `ISubAdminPermRepository` with `findCapabilities` |
+| `apps/api/src/datasource/interfaces/platform-setting.repository.interface.ts` | Created — `PlatformSetting` entity + `IPlatformSettingRepository` with `getByKey` |
+| `apps/api/src/datasource/interfaces/audit.repository.interface.ts` | Created — `AuditLog` entity + `IAuditRepository` |
+| `apps/api/src/datasource/interfaces/idempotency.repository.interface.ts` | Created — `IdempotencyRecord` entity + `IIdempotencyRepository` with `findByKey`, `save` |
+| `apps/api/src/datasource/interfaces/fx-rate.repository.interface.ts` | Created — `FxRate` entity + `IFxRateRepository` with `getCurrent` |
+| `apps/api/src/datasource/mock/mock-store.ts` | Created — @Injectable() OnModuleInit; loads /mock-data/*.json into Map<name,Map<id,row>>; table()/flush()/delay() |
+| `apps/api/src/datasource/mock/mock-base.repository.ts` | Created — generic in-memory IBaseRepository<T>; id gen via newId(prefix); soft-delete; pagination+sort |
+| `apps/api/src/datasource/mock/mock-user.repository.ts` | Created — extends MockBase, findByIdentifier(email or phone) |
+| `apps/api/src/datasource/mock/mock-refresh-token.repository.ts` | Created — extends MockBase, findByHash, revokeAllForUser |
+| `apps/api/src/datasource/mock/mock-otp.repository.ts` | Created — extends MockBase, findActive (non-consumed, non-expired, latest by createdAt) |
+| `apps/api/src/datasource/mock/mock-seller-profile.repository.ts` | Created — extends MockBase |
+| `apps/api/src/datasource/mock/mock-address.repository.ts` | Created — extends MockBase |
+| `apps/api/src/datasource/mock/mock-sub-admin-perm.repository.ts` | Created — extends MockBase, findCapabilities |
+| `apps/api/src/datasource/mock/mock-platform-setting.repository.ts` | Created — extends MockBase, getByKey |
+| `apps/api/src/datasource/mock/mock-audit.repository.ts` | Created — extends MockBase |
+| `apps/api/src/datasource/mock/mock-idempotency.repository.ts` | Created — extends MockBase, findByKey, save |
+| `apps/api/src/datasource/mock/mock-fx-rate.repository.ts` | Created — extends MockBase, getCurrent (latest effectiveAt) |
+| `apps/api/src/datasource/sql/sql-stub.repository.ts` | Created — every method throws NOT_IMPLEMENTED (P10) |
+| `apps/api/src/datasource/data-source.module.ts` | Created — @Global(); 10 useFactory providers each selecting mock vs sql-stub by DATA_SOURCE_MODE |
+| `apps/api/src/integration/interfaces/sms.interface.ts` | Created — ISmsProvider.send(to, body) |
+| `apps/api/src/integration/interfaces/email.interface.ts` | Created — IEmailProvider.send(to, subject, html) |
+| `apps/api/src/integration/interfaces/push.interface.ts` | Created — IPushProvider.send(token, title, body, data?) |
+| `apps/api/src/integration/mock/mock-sms.adapter.ts` | Created — logs [MOCK_SMS] → to: body (id=mock_*) |
+| `apps/api/src/integration/mock/mock-email.adapter.ts` | Created — logs [MOCK_EMAIL] → to |
+| `apps/api/src/integration/mock/mock-push.adapter.ts` | Created — logs [MOCK_PUSH] → token |
+| `apps/api/src/integration/real/real-stub.adapter.ts` | Created — throws NOT_IMPLEMENTED (P11) |
+| `apps/api/src/integration/integration.module.ts` | Created — @Global(); 3 useFactory providers (SMS/EMAIL/PUSH) selecting mock vs real-stub |
+| `apps/api/src/utils/ids.ts` | Created — newId(prefix) using nanoid(21) |
+| `apps/api/src/utils/money.ts` | Created — formatDual(usd, fxRate, locale) via Intl.NumberFormat |
+| `apps/api/src/utils/logger.ts` | Created — AppLogger extends NestJS Logger; singleton logger export |
+| `apps/api/src/utils/errors.ts` | Created — AppError class + notFound/forbidden/conflict/validation helpers |
+| `apps/api/src/utils/pagination.ts` | Created — parsePaging(q) clamping limit 1..100, default 20 |
+
+### Verification
+
+- `npm install` at worktree root: succeeded (32 vuln warnings, 0 blocking)
+- `npx tsc -b packages/contracts apps/api`: exit 0 (clean typecheck)
+- `npx eslint apps/api/src --ext .ts`: exit 0 (no errors, no warnings)
+- `node dist/main.js` (after `npm run build` in apps/api): boots successfully; all 5 NestJS modules initialize; MockStore logs warning (seed dir not found — expected, U3 not in this worktree yet); "Nest application successfully started"
+- `npm run build` in apps/api: `nest build` exits 0, dist/ generated
+
+### Plan adherence notes
+
+1. `apps/api/tsconfig.json` — the base tsconfig has `"@somba/contracts": ["packages/contracts/src/index.ts"]` which would include contracts source in the api's compilation (rootDir violation). Fixed by overriding `paths` in api's tsconfig to point to `packages/contracts/dist/index.js`. The contracts package is built before api compilation. This is the standard TypeScript monorepo pattern for CJS projects.
+2. `MockBaseRepository<T>` constraint relaxed from `extends Record<string, unknown>` to `extends object` — entity interfaces with typed properties (e.g., `role: Role`) don't satisfy `Record<string, unknown>` in TypeScript strict mode. Internal store operations still use `Record<string, unknown>` via safe casts.
+3. `apps/api/src/main.ts` — per plan §6.13, `helmet` is NOT added (deferred P12), CORS only. TODO(U5) comments mark where U5 registers global pipe/filter/guard/interceptors.
+4. `apps/api/src/app.module.ts` — per plan §6.14, append-only comment placeholders for U5/U6/U7/U8 modules. ThrottlerModule configured by U5.
+
+### Architect notes
+
+- The worktree's `.git` file was absent (deleted), requiring manual restoration of `gitdir: ...` pointer before git operations could target the worktree branch.
+- The `somba-phase1-foundations` branch has U3 mock-data fixtures merged; the worktree branch does not. MockStore warns on boot but does not error — acceptable for U4 gate (plan: "no /health route yet — boot success is the gate").
+- When U4 is merged into `somba-phase1-foundations` and mock-data is present, the MockStore will load all table counts correctly.
