@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../../src/app.module';
-import { configureApp } from '../../src/main';
+import { configureApp } from '../../src/app.setup';
 
 /**
  * Creates a fully bootstrapped Nest test application with the same global
