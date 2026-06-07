@@ -9,7 +9,7 @@ phase: P1.5 (pre-P5 web foundation — started ahead of approved order at Waseem
 depends_on: P1 Foundations (MERGED) — auth/account/system contracts + Malachite&Copper tokens ONLY
 qa_cadence: end_of_task
 max_parallel: 1
-fix_round: 0
+fix_round: 1
 updated: 2026-06-08
 batch1_verdict: PASS (verified 2026-06-08)
 references:
@@ -658,3 +658,792 @@ either is fine; note which in the build note).
 **Do NOT:** touch `apps/api/`, modify `tokens.css` or the preset, add any
 runtime dependency (React is peer-only), build any app screen/router/i18n/client
 (U4+), or edit any app file other than `src/lib/format.ts`.
+
+---
+
+## Fix plan round 1 (architect, 2026-06-08) — QA findings #1–#10
+
+**Scope lock (binding for this round).** Every change below stays inside
+`apps/seller-portal/` and `packages/ui-web/` ONLY. **No edit to `apps/api/`,
+`mock-data/`, `packages/contracts/`, or `locales/`** — a backend developer is
+concurrently editing those four trees for the P2 fix round. The QA's top finding
+(#1) is intentionally fixed CLIENT-side (an i18next `parse` override), NOT by
+changing the API envelope or the locale files. No locale keys are added or
+changed in this round (the keys the screens need already exist and `i18n:check`
+is green per the QA run).
+
+**Findings ruled:** 9 fixed (#1, #2, #3, #4, #5, #6, #8, #9, #10), 1 ratified
+as a plan amendment (#7 — `FormField` omission accepted, no code). Net: 0
+deferred to a later phase.
+
+### Fix units (all in one developer task — single platform, serial)
+
+| Unit | Owns (files) | Tier | Findings |
+|------|--------------|------|----------|
+| **F-U1** | `apps/seller-portal/src/i18n/index.ts` | senior | #1 |
+| **F-U2** | `apps/seller-portal/src/stores/session.ts`, `src/api/client.ts`, `src/main.tsx` | senior | #2, #3 |
+| **F-U3** | `apps/seller-portal/src/features/auth/FirstPasswordScreen.tsx` | senior | #4 |
+| **F-U4** | `apps/seller-portal/src/features/account/AddressBookScreen.tsx`, `src/features/account/ProfileScreen.tsx` | senior | #5, #8 |
+| **F-U5** | `apps/seller-portal/src/features/auth/OtpScreen.tsx`, `src/features/auth/ResetScreen.tsx`, `src/api/errors.ts` | senior | #9, #10 |
+| **F-U6** | `packages/ui-web/src/components/Wordmark.tsx` | junior | #6 |
+
+All six are **bundled into one developer task** (`bundle: [F-U1..F-U6]`), executed
+in order F-U1 → F-U6, **one commit per unit**, one build note
+`docs/agents/builds/somba-web-foundation-Ufix1.md`. `max_parallel: 1` (single
+platform; F-U6 is the only junior-tier item but folding it into the same task
+avoids a second spawn for a one-line colour swap). The developer who takes this
+must be **senior (Sonnet)** because F-U1..F-U5 are senior; they execute the
+junior F-U6 inline.
+
+---
+
+### F-U1 — [#1 CRITICAL] i18n catalogue double-wrap → client-side `parse` unwrap
+
+**File:** `apps/seller-portal/src/i18n/index.ts`
+
+The http-backend stores the full `{ok,data,meta}` envelope as the namespace
+bundle, so every key resolves to `undefined` and the raw key renders. Fix:
+unwrap to `.data` at the client backend boundary. **No API change, no locale
+file change.**
+
+**Before (line 18):**
+```ts
+    backend: { loadPath: `${API_BASE}/i18n/{{lng}}/{{ns}}` },
+```
+**After:**
+```ts
+    backend: {
+      loadPath: `${API_BASE}/i18n/{{lng}}/{{ns}}`,
+      parse: (data: string) => {
+        const payload = JSON.parse(data) as { ok?: boolean; data?: unknown };
+        return (payload?.ok ? payload.data : payload) as Record<string, unknown>;
+      },
+    },
+```
+**Rationale for the fallback:** if `ok` is falsy (e.g. a future un-enveloped
+response) we return the parsed payload as-is rather than `undefined`, so a
+malformed response degrades to "missing keys" rather than a hard throw inside
+i18next's loader. The happy path returns `payload.data` exactly as QA prescribed.
+
+**Do NOT** change `loadPath`, the `ns` list, `fallbackLng`, or anything else in
+this file. **Do NOT** exempt the route on the server (that is an `apps/api`
+change and is forbidden this round).
+
+**Repro that must now pass:** boot the API on port 3000 (`npm run dev:api`),
+`npm run dev --workspace apps/seller-portal`, open `/login` — the title, both
+field labels, and the submit button render French copy (e.g. "Se connecter",
+"E-mail ou téléphone"), NOT the literal keys `auth:login.title` etc. Switch to
+EN via the header switcher on an authed screen → copy flips to English.
+
+---
+
+### F-U2 — [#2 CRITICAL + #3 MAJOR] boot-time session restore + non-destructive token refresh
+
+Two coupled fixes. #3 must land first (add a token-only setter) because the boot
+restore (#2) depends on it.
+
+#### F-U2a — session store: add `setTokens` (fixes #3 root cause)
+
+**File:** `apps/seller-portal/src/stores/session.ts`
+
+Add a token-only action that updates `accessToken` + persisted refresh token
+WITHOUT touching `user`. This removes the `user!` lie in `client.ts`.
+
+**Before (the `SessionState` type, lines 6–12):**
+```ts
+type SessionState = {
+  accessToken: string | null;
+  user: PublicUser | null;
+  setSession: (accessToken: string, refreshToken: string, user: PublicUser) => void;
+  setUser: (user: PublicUser) => void;
+  clear: () => void;
+};
+```
+**After:**
+```ts
+type SessionState = {
+  accessToken: string | null;
+  user: PublicUser | null;
+  setSession: (accessToken: string, refreshToken: string, user: PublicUser) => void;
+  setTokens: (accessToken: string, refreshToken: string) => void;
+  setUser: (user: PublicUser) => void;
+  clear: () => void;
+};
+```
+**Before (the store body, after `setSession`, lines 17–21):**
+```ts
+  setSession: (accessToken, refreshToken, user) => {
+    localStorage.setItem(REFRESH_KEY, refreshToken);
+    set({ accessToken, user });
+  },
+  setUser: (user) => set({ user }),
+```
+**After:**
+```ts
+  setSession: (accessToken, refreshToken, user) => {
+    localStorage.setItem(REFRESH_KEY, refreshToken);
+    set({ accessToken, user });
+  },
+  setTokens: (accessToken, refreshToken) => {
+    localStorage.setItem(REFRESH_KEY, refreshToken);
+    set({ accessToken });
+  },
+  setUser: (user) => set({ user }),
+```
+Leave `clear()` and `getRefreshToken()` unchanged.
+
+#### F-U2b — client: refresh uses `setTokens` (removes `user!`)
+
+**File:** `apps/seller-portal/src/api/client.ts`
+
+**Before (line 21):**
+```ts
+  useSessionStore.getState().setSession(tokens.accessToken, tokens.refreshToken, useSessionStore.getState().user!);
+```
+**After:**
+```ts
+  useSessionStore.getState().setTokens(tokens.accessToken, tokens.refreshToken);
+```
+No other change in `client.ts`. The retry-once logic, the 401 branch, and the
+`INTERNAL`/`0` network path all stay exactly as they are.
+
+#### F-U2c — boot restore in `main.tsx` (fixes #2)
+
+**File:** `apps/seller-portal/src/main.tsx`
+
+On boot, if a refresh token exists in localStorage, mint an access token via the
+refresh path, then `GET /me`, then `setSession`; gate the whole app render behind
+a full-screen `Spinner` while pending; on any failure clear the session and fall
+through to render (the router's `RequireAuth` then bounces to `/login`).
+
+**Implementation contract — exact rewrite of `main.tsx`:**
+
+Keep all existing imports and add `useEffect, useState` from `react`, the
+`apiFetch` client, the session store, `getRefreshToken`, and the `PublicUser`
+type. Wrap the existing provider tree in a `<Root />` component that runs the
+restore effect and renders a centered full-screen `Spinner` until restore
+settles. Use the SAME centered-spinner markup already present in the Suspense
+fallback (`flex h-full items-center justify-center` + `<Spinner size={32} />`).
+
+**Before (lines 1–10, imports):**
+```ts
+import { Suspense } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider } from 'react-router-dom';
+import { I18nextProvider } from 'react-i18next';
+import { Spinner, ToastProvider } from '@somba/ui-web';
+import './styles/global.css';
+import './i18n';
+import i18n from './i18n';
+import { router } from './app/router';
+```
+**After (imports):**
+```ts
+import { Suspense, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider } from 'react-router-dom';
+import { I18nextProvider } from 'react-i18next';
+import type { PublicUser } from '@somba/contracts';
+import { Spinner, ToastProvider } from '@somba/ui-web';
+import './styles/global.css';
+import './i18n';
+import i18n from './i18n';
+import { router } from './app/router';
+import { apiFetch } from './api/client';
+import { getRefreshToken, useSessionStore } from './stores/session';
+```
+**Before (lines 12–28, the QueryClient + render):**
+```ts
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
+  },
+});
+
+createRoot(document.getElementById('root')!).render(
+  <QueryClientProvider client={queryClient}>
+    <I18nextProvider i18n={i18n}>
+      <ToastProvider>
+        <Suspense fallback={<div className="flex h-full items-center justify-center"><Spinner size={32} /></div>}>
+          <RouterProvider router={router} />
+        </Suspense>
+      </ToastProvider>
+    </I18nextProvider>
+  </QueryClientProvider>,
+);
+```
+**After:**
+```ts
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
+  },
+});
+
+function FullScreenSpinner() {
+  return (
+    <div className="flex h-full items-center justify-center">
+      <Spinner size={32} />
+    </div>
+  );
+}
+
+function Root() {
+  const [restoring, setRestoring] = useState<boolean>(() => getRefreshToken() !== null);
+
+  useEffect(() => {
+    if (getRefreshToken() === null) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        // apiFetch performs the refresh-on-401 internally; calling an
+        // authenticated endpoint with a stale/absent access token triggers the
+        // single refresh + retry, then returns the user.
+        const me = await apiFetch<PublicUser>('/me');
+        const refreshToken = getRefreshToken();
+        const accessToken = useSessionStore.getState().accessToken;
+        if (!cancelled && accessToken && refreshToken) {
+          useSessionStore.getState().setSession(accessToken, refreshToken, me);
+        }
+      } catch {
+        if (!cancelled) useSessionStore.getState().clear();
+      } finally {
+        if (!cancelled) setRestoring(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (restoring) return <FullScreenSpinner />;
+
+  return (
+    <Suspense fallback={<FullScreenSpinner />}>
+      <RouterProvider router={router} />
+    </Suspense>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <QueryClientProvider client={queryClient}>
+    <I18nextProvider i18n={i18n}>
+      <ToastProvider>
+        <Root />
+      </ToastProvider>
+    </I18nextProvider>
+  </QueryClientProvider>,
+);
+```
+
+**Why this shape (binding rationale — do not "improve" it):**
+- `apiFetch<PublicUser>('/me')` is called with no access token in memory on boot.
+  The server returns 401; `apiFetch`'s existing branch sees `res.status===401`,
+  `!retried`, `auth!==false`, and a refresh token in localStorage → it runs
+  `refreshAccessToken()` (now using `setTokens`, F-U2b) → retries `/me` once →
+  returns the user. This reuses the existing refresh path; **do not write a
+  separate manual refresh call** in `main.tsx`.
+- After success, `accessToken` is populated in the store by `setTokens`; we read
+  it back and call `setSession` to also store `user`. (We re-write the refresh
+  token to the same value — harmless, keeps a single source of truth.)
+- `restoring` initializes to `getRefreshToken() !== null`, so a user with NO
+  refresh token never sees the spinner and renders straight to `/login` — no
+  blank flash.
+- On any failure (`apiFetch` throws `AUTH.REFRESH_INVALID` or `INTERNAL`), we
+  `clear()` and fall through; `RequireAuth` redirects to `/login`.
+- `cancelled` guards against the effect's async resolving after unmount (React
+  18 StrictMode double-invoke safety).
+
+**Repro that must now pass:** log in, land on `/` (Profile), hard-reload the
+browser → a brief spinner, then Profile re-renders WITH `GET /me` data; the user
+is NOT ejected to `/login`. Clear `localStorage` then reload `/` → redirected to
+`/login` (no spinner hang).
+
+---
+
+### F-U3 — [#4 MAJOR] first-password guard re-bounce → update the session user
+
+**File:** `apps/seller-portal/src/features/auth/FirstPasswordScreen.tsx`
+
+The guard reads `useSessionStore().user.mustSetPassword`; the screen only
+refetched the TanStack `me` query and never updated the Zustand user, so the
+guard kept bouncing. Fix: after success, `GET /me` and `setUser(me)` (the
+same source the guard reads), THEN navigate. Drop the now-unused `useMe`
+import/`refetch`.
+
+**Before (lines 5–7 imports + line 14 + lines 19–23):**
+```ts
+import { zFirstPasswordReq, type FirstPasswordReq } from '@somba/contracts';
+import { Button, Input } from '@somba/ui-web';
+import { useFirstPassword } from '../../api/hooks/auth';
+import { useMe } from '../../api/hooks/account';
+```
+```ts
+  const { refetch } = useMe();
+```
+```ts
+  const onSubmit = handleSubmit(async (data) => {
+    await first.mutateAsync(data);
+    await refetch();
+    navigate('/');
+  });
+```
+**After (imports):**
+```ts
+import { zFirstPasswordReq, type FirstPasswordReq, type PublicUser } from '@somba/contracts';
+import { Button, Input, useToast } from '@somba/ui-web';
+import { useFirstPassword } from '../../api/hooks/auth';
+import { apiFetch } from '../../api/client';
+import { ApiError, errorKey } from '../../api/errors';
+import { useSessionStore } from '../../stores/session';
+```
+Remove the `import { useMe } ...` line entirely and remove the
+`const { refetch } = useMe();` line.
+
+**After (add `const { toast } = useToast();` alongside the existing hooks, and
+replace the submit handler):**
+```ts
+  const { toast } = useToast();
+```
+```ts
+  const onSubmit = handleSubmit(async (data) => {
+    try {
+      await first.mutateAsync(data);
+      const me = await apiFetch<PublicUser>('/me');
+      useSessionStore.getState().setUser(me);
+      navigate('/');
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : 'INTERNAL';
+      toast({ message: t(errorKey(code)), tone: 'error' });
+    }
+  });
+```
+`t` already comes from `useTranslation('auth')`; `errorKey('AUTH.…')` resolves
+against the `errors` namespace via the `errors:` prefix, and i18next loads all
+namespaces, so the toast renders the correct localized error even though the
+screen's default ns is `auth`. (This matches the exact pattern in
+`LoginScreen.tsx` / `OtpScreen.tsx`.)
+
+**Repro that must now pass:** log in as a seed user with `mustSetPassword:true`
+(`usr_rider1` or `usr_warehouse1`), get forced to `/first-password`, set a valid
+password (≥8 chars) → land on `/` (Profile) and STAY there (no bounce back to
+`/first-password`).
+
+---
+
+### F-U4 — [#5 MAJOR + #8 MINOR] address CRUD failure paths + Skeleton loading
+
+**File:** `apps/seller-portal/src/features/account/AddressBookScreen.tsx`
+
+#### F-U4a — [#5] surface create/update/delete failures
+
+The `onSave` and the delete `onClick` await mutations with no try/catch, so
+`ApiError` rejects unhandled — no toast, no field map, modal stays open. Carry
+the auth-screen error pattern in: catch → if `error.fields` and we're in the
+form modal, map them onto the form via `setError`; otherwise toast
+`errorKey(code)`; on `ACCOUNT.ADDRESS_NOT_FOUND` also refetch the list.
+
+To map field errors onto `AddressFormModal`, the modal must expose a way to set
+errors. Keep it contained: pass an optional `serverError` callback ref OR — the
+simpler, prescribed approach — have `onSave` return the caught error to the
+modal is overkill. **Prescribed design:** the modal already owns the form; lift
+the try/catch into the modal's submit so field mapping happens where the form
+lives, and have `AddressBookScreen` only handle list-level concerns
+(ADDRESS_NOT_FOUND refetch on delete, success toasts). Exact changes:
+
+**(1) `AddressFormModal.tsx`** — wrap the save call in try/catch and map
+`error.fields` onto the form. Add imports and a `useToast`, and change the
+footer save button handler.
+
+**File:** `apps/seller-portal/src/features/account/AddressFormModal.tsx`
+
+**Before (imports, lines 5–6):**
+```ts
+import { zAddressReq, type Address, type AddressReq } from '@somba/contracts';
+import { Button, Input, Modal, Select } from '@somba/ui-web';
+```
+**After:**
+```ts
+import { zAddressReq, type Address, type AddressReq } from '@somba/contracts';
+import { Button, Input, Modal, Select, useToast } from '@somba/ui-web';
+import { ApiError, errorKey } from '../../api/errors';
+```
+**Before (the destructure, line 20):**
+```ts
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<AddressReq>({
+```
+**After (add `setError`):**
+```ts
+  const { register, handleSubmit, reset, setError, formState: { errors, isSubmitting } } = useForm<AddressReq>({
+```
+**Add inside the component body (after the `useTranslation` line):**
+```ts
+  const { toast } = useToast();
+```
+**Before (the footer save button, line 57):**
+```ts
+          <Button loading={isSubmitting} onClick={handleSubmit((d) => onSave(d))}>{t('common:actions.save', { defaultValue: 'Enregistrer' })}</Button>
+```
+**After:**
+```ts
+          <Button
+            loading={isSubmitting}
+            onClick={handleSubmit(async (d) => {
+              try {
+                await onSave(d);
+              } catch (e) {
+                const code = e instanceof ApiError ? e.code : 'INTERNAL';
+                const fields = e instanceof ApiError ? e.fields : undefined;
+                if (fields) {
+                  for (const [name, msg] of Object.entries(fields)) {
+                    setError(name as keyof AddressReq, { message: msg });
+                  }
+                } else {
+                  toast({ message: t(errorKey(code)), tone: 'error' });
+                }
+              }
+            })}
+          >
+            {t('common:actions.save', { defaultValue: 'Enregistrer' })}
+          </Button>
+```
+The modal's `t` is `useTranslation('account')`; `errorKey` produces `errors:CODE`
+which resolves against the loaded `errors` namespace regardless of default ns
+(same cross-namespace pattern as the auth screens). Field names from the server
+(`geoLat`, `geoLong`, etc.) match `AddressReq` keys exactly, so `setError` lands
+on the right input.
+
+**(2) `AddressBookScreen.tsx`** — `onSave` must now let the modal catch errors
+(so do NOT swallow there) but still close + toast on success ONLY; and the
+delete handler gets its own try/catch with ADDRESS_NOT_FOUND refetch.
+
+**Before (the `onSave` prop, lines 48–54):**
+```ts
+        onSave={async (body) => {
+          if (editing) await update.mutateAsync({ id: editing.id, body });
+          else await create.mutateAsync(body);
+          toast({ message: t('addresses.saved'), tone: 'success' });
+          setAdding(false);
+          setEditing(null);
+        }}
+```
+**After (unchanged behaviour on success; errors now propagate to the modal,
+which is correct — leave this as-is):**
+```ts
+        onSave={async (body) => {
+          if (editing) await update.mutateAsync({ id: editing.id, body });
+          else await create.mutateAsync(body);
+          toast({ message: t('addresses.saved'), tone: 'success' });
+          setAdding(false);
+          setEditing(null);
+        }}
+```
+> NOTE: `onSave` stays as written. Because the modal now wraps the call in
+> try/catch, a thrown `ApiError` no longer becomes an unhandled rejection — it
+> is caught in the modal. On success the toast + close still run. **No edit to
+> `onSave` itself.** The fix for create/update is entirely in the modal (above).
+
+**Before (the delete button handler, line 58 — inside the confirm Modal footer):**
+```ts
+        <Button variant="danger" onClick={async () => { if (deleting) { await del.mutateAsync(deleting.id); toast({ message: t('addresses.deleted'), tone: 'success' }); setDeleting(null); } }}>{t('common:actions.delete', { defaultValue: 'Supprimer' })}</Button></>}>
+```
+**After:**
+```ts
+        <Button variant="danger" onClick={async () => {
+          if (!deleting) return;
+          try {
+            await del.mutateAsync(deleting.id);
+            toast({ message: t('addresses.deleted'), tone: 'success' });
+          } catch (e) {
+            const code = e instanceof ApiError ? e.code : 'INTERNAL';
+            toast({ message: t(errorKey(code)), tone: 'error' });
+            if (code === 'ACCOUNT.ADDRESS_NOT_FOUND') {
+              void refetch();
+            }
+          } finally {
+            setDeleting(null);
+          }
+        }}>{t('common:actions.delete', { defaultValue: 'Supprimer' })}</Button></>}>
+```
+**Add the imports + the `refetch` to `AddressBookScreen.tsx`:**
+
+**Before (imports, lines 3–6):**
+```ts
+import { Button, EmptyState, Modal, useToast } from '@somba/ui-web';
+import { useAddresses, useCreateAddress, useDeleteAddress, useUpdateAddress } from '../../api/hooks/account';
+import { AddressFormModal } from './AddressFormModal';
+import type { Address } from '@somba/contracts';
+```
+**After:**
+```ts
+import { Button, EmptyState, Modal, Skeleton, useToast } from '@somba/ui-web';
+import { useAddresses, useCreateAddress, useDeleteAddress, useUpdateAddress } from '../../api/hooks/account';
+import { AddressFormModal } from './AddressFormModal';
+import { ApiError, errorKey } from '../../api/errors';
+import type { Address } from '@somba/contracts';
+```
+**Before (the addresses query destructure, line 11):**
+```ts
+  const { data: addresses = [], isLoading } = useAddresses();
+```
+**After (capture `refetch`):**
+```ts
+  const { data: addresses = [], isLoading, refetch } = useAddresses();
+```
+
+#### F-U4b — [#8] Skeleton loading rows (address list + profile)
+
+**File:** `apps/seller-portal/src/features/account/AddressBookScreen.tsx`
+
+**Before (line 19):**
+```ts
+  if (isLoading) return <p>{t('common:state.loading', { defaultValue: 'Chargement…' })}</p>;
+```
+**After:**
+```ts
+  if (isLoading) {
+    return (
+      <div className="mt-6 space-y-3">
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-20 w-full" />
+      </div>
+    );
+  }
+```
+(Three rows at `h-20` ≈ the address-card height; `space-y-3` matches the real
+list's `mt-6 space-y-3`. `Skeleton` is already exported from `@somba/ui-web`.)
+
+**File:** `apps/seller-portal/src/features/account/ProfileScreen.tsx`
+
+**Before (imports, line 5):**
+```ts
+import { Button, Input, StatusChip, useToast } from '@somba/ui-web';
+```
+**After:**
+```ts
+import { Button, Input, Skeleton, StatusChip, useToast } from '@somba/ui-web';
+```
+**Before (line 24):**
+```ts
+  if (isLoading || !me) return <p>{t('common:state.loading', { defaultValue: 'Chargement…' })}</p>;
+```
+**After:**
+```ts
+  if (isLoading || !me) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
+      </div>
+    );
+  }
+```
+(`h-8 w-48` = the title placeholder; three `h-11` rows = the three form inputs at
+their `h-11` height; `space-y-4` matches the form's `space-y-4`.)
+
+**Repro that must now pass:** create an address with the geo fields cleared so
+the server returns `VALIDATION.FAILED {fields:{geoLat,geoLong}}` → inline field
+errors appear under Latitude/Longitude, modal stays open. Reach the 10-address
+cap → `ACCOUNT.MAX_ADDRESSES` toast, no dead UI. Delete an address that no
+longer exists → `ACCOUNT.ADDRESS_NOT_FOUND` toast + list refetches. On a slow
+network the address list and profile show skeleton rows, not the bare "Chargement…"
+text.
+
+---
+
+### F-U5 — [#9 MINOR + #10 MINOR] clear devOtp on success; collapse dead ternary
+
+#### F-U5a — [#10] collapse identical-branch ternary
+
+**File:** `apps/seller-portal/src/api/errors.ts`
+
+**Before (lines 13–15):**
+```ts
+export function errorKey(code: string): string {
+  return code.includes('.') ? `errors:${code}` : `errors:${code}`;
+}
+```
+**After:**
+```ts
+export function errorKey(code: string): string {
+  return `errors:${code}`;
+}
+```
+
+#### F-U5b — [#9] clear `somba.devOtp` after a successful verify / reset
+
+**File:** `apps/seller-portal/src/features/auth/OtpScreen.tsx`
+
+In the success branches of `onSubmit`, remove the stored demo code so it cannot
+leak into a later OTP screen in the same tab session.
+
+**Before (the success block, lines 30–40):**
+```ts
+      const res = await verify.mutateAsync(data);
+      if ('accessToken' in res) {
+        useSessionStore.setState({ accessToken: res.accessToken });
+        localStorage.setItem('somba.seller.refresh', res.refreshToken);
+        const user = await apiFetch<PublicUser>('/me');
+        useSessionStore.getState().setSession(res.accessToken, res.refreshToken, user);
+        navigate('/');
+      } else {
+        toast({ message: t('register.success'), tone: 'success' });
+        navigate('/login');
+      }
+```
+**After (add the `sessionStorage.removeItem` once, right after a successful
+verify, before branching):**
+```ts
+      const res = await verify.mutateAsync(data);
+      sessionStorage.removeItem('somba.devOtp');
+      if ('accessToken' in res) {
+        useSessionStore.setState({ accessToken: res.accessToken });
+        localStorage.setItem('somba.seller.refresh', res.refreshToken);
+        const user = await apiFetch<PublicUser>('/me');
+        useSessionStore.getState().setSession(res.accessToken, res.refreshToken, user);
+        navigate('/');
+      } else {
+        toast({ message: t('register.success'), tone: 'success' });
+        navigate('/login');
+      }
+```
+
+**File:** `apps/seller-portal/src/features/auth/ResetScreen.tsx`
+
+**Before (the submit handler, lines 23–27):**
+```ts
+  const onSubmit = handleSubmit(async (data) => {
+    await reset.mutateAsync(data);
+    toast({ message: t('password.resetDone'), tone: 'success' });
+    navigate('/login');
+  });
+```
+**After:**
+```ts
+  const onSubmit = handleSubmit(async (data) => {
+    await reset.mutateAsync(data);
+    sessionStorage.removeItem('somba.devOtp');
+    toast({ message: t('password.resetDone'), tone: 'success' });
+    navigate('/login');
+  });
+```
+> Note: ResetScreen's existing handler has no try/catch — that is acceptable and
+> OUT of scope for this round (QA did not flag it; the forgot/reset flow's error
+> surfacing is a separate concern not in the findings). Do NOT add a try/catch
+> here; only add the one `removeItem` line.
+
+---
+
+### F-U6 — [#6 MAJOR] invisible "Somba" wordmark on the malachite header — `tier: junior`
+
+**File:** `packages/ui-web/src/components/Wordmark.tsx`
+
+`onDark` only recolours "Teka"; "Somba" stays `text-primary` (#0B5C45) which
+equals the header `bg-primary` (#0B5C45) → invisible. Fix: when `onDark`, render
+"Somba" in `text-on-primary` (white) and "Teka" in `text-on-primary` (white),
+keeping "&" as `text-accent` (copper reads on malachite). Light mode is unchanged
+(Somba malachite / & copper / Teka ink).
+
+**Before (lines 16–25):**
+```ts
+  const tekaClass = onDark ? 'text-on-primary' : 'text-ink';
+  return (
+    <span
+      className={`font-display font-extrabold tracking-[-0.02em] ${sizeClass[size]}`}
+    >
+      <span className="text-primary">Somba</span>
+      <span className="text-accent">&</span>
+      <span className={tekaClass}>Teka</span>
+    </span>
+  );
+```
+**After:**
+```ts
+  const sombaClass = onDark ? 'text-on-primary' : 'text-primary';
+  const tekaClass = onDark ? 'text-on-primary' : 'text-ink';
+  return (
+    <span
+      className={`font-display font-extrabold tracking-[-0.02em] ${sizeClass[size]}`}
+    >
+      <span className={sombaClass}>Somba</span>
+      <span className="text-accent">&</span>
+      <span className={tekaClass}>Teka</span>
+    </span>
+  );
+```
+Tokens only — `text-on-primary` and `text-accent` are existing preset tokens; no
+raw hex. **Do NOT** touch `tokens.css` or the preset.
+
+**Repro that must now pass:** any authenticated screen — the header reads
+"Somba&Teka" fully legible on the green bar (Somba white, & copper, Teka white);
+the light-mode wordmark (none rendered in this app yet, but the default branch)
+is unchanged.
+
+---
+
+### #7 [MAJOR] `FormField` omission — RATIFIED (no code this round)
+
+The plan's §4.2 item 6 `FormField` was never built; the screens wire
+`register()`/`error` directly onto `Input`, which is clean and consistent. **I
+ratify the omission** — building `FormField` now would add an unused component
+(every screen already works without it) and risk churn. **Plan amendment:** §4.2
+item 6 (`FormField`) is struck; the canonical ui-web set is **14 components**
+(matching the 14 actually exported in `packages/ui-web/src/index.ts`). The
+acceptance-criteria line referencing a 15th component is updated to 14. No file
+changes; this is a documentation ruling only. The developer does NOT create
+`FormField.tsx`.
+
+---
+
+### Verification (developer runs ALL before setting READY_FOR_REVIEW)
+
+Run from repo root. Backend may be booted on **port 3000** for the web dev's
+manual repros (the concurrent backend dev uses 3001 — do not touch their port).
+
+1. `npm run build --workspace apps/seller-portal` → clean (tsc -b + vite build,
+   no TS errors, no unused-import errors — note F-U3 removes the `useMe` import,
+   so confirm no dangling reference remains).
+2. `npm run typecheck --workspace apps/seller-portal` → clean.
+3. `npm run lint --workspace apps/seller-portal` → clean (no unused vars; the new
+   `setError`, `refetch`, `toast`, `useEffect/useState` are all consumed).
+4. `npm run i18n:check` → PASS (this round adds NO locale keys; it must remain
+   green — if it fails, the developer changed a locale file, which is forbidden).
+5. `npm run typecheck` for `packages/ui-web` (the Wordmark change) → clean; a
+   `git grep -nE "#[0-9a-fA-F]{3,6}|[0-9]+px" packages/ui-web/src/components/Wordmark.tsx`
+   returns nothing (tokens-only).
+6. **Manual repros (API on 3000 + `npm run dev`):**
+   - #1: `/login` renders translated FR copy, not raw keys; EN switch flips copy.
+   - #2: log in → hard-reload → spinner → Profile re-renders with `/me` data
+     (NOT bounced to `/login`). Clear localStorage → reload `/` → `/login`.
+   - #4: log in as `usr_rider1` (mustSetPassword) → set password → land on `/`
+     and stay (no re-bounce).
+   - #5: create address with empty geo → field errors on Lat/Long, modal open;
+     delete a bogus id → ADDRESS_NOT_FOUND toast + list refetch.
+   - #6: header wordmark fully legible on the green bar.
+   - #8: address list + profile show skeleton rows while loading.
+   - #9: complete an OTP verify, then navigate to another OTP screen → no stale
+     demo code banner.
+7. `git diff --name-only` confined to `apps/seller-portal/**` and
+   `packages/ui-web/src/components/Wordmark.tsx` ONLY. **Zero** files under
+   `apps/api/`, `mock-data/`, `packages/contracts/`, or `locales/`.
+
+### Commits (one per unit, in order)
+- F-U1: `fix(seller-portal): unwrap i18n envelope in http-backend parse (QA #1)`
+- F-U2: `fix(seller-portal): boot session restore + non-destructive token refresh (QA #2,#3)`
+- F-U3: `fix(seller-portal): first-password updates session user to release guard (QA #4)`
+- F-U4: `fix(seller-portal): address CRUD error surfacing + skeleton loading (QA #5,#8)`
+- F-U5: `fix(seller-portal): clear devOtp on success; collapse errorKey ternary (QA #9,#10)`
+- F-U6: `fix(ui-web): wordmark Somba visible on malachite header (QA #6)`
+
+### Build note
+`docs/agents/builds/somba-web-foundation-Ufix1.md` — one note covering F-U1..F-U6:
+list every file changed per unit, the six commit hashes, the build/typecheck/lint/
+i18n:check output, the manual-repro results for #1/#2/#4/#5/#6/#8/#9, and confirm
+the `git diff --name-only` scope. Set `status: READY_FOR_REVIEW`. Return to the
+architect via the PM — do NOT open a PR (SCRATCH phase merges to the integration
+branch; the single project PR comes at the very end).
