@@ -69,5 +69,10 @@
   },
   "COD": {
     "ALREADY_RECONCILED": "Already reconciled"
+  },
+  "FULFILMENT": {
+    "NO_RIDER_AVAILABLE": "No rider available",
+    "INVALID_POD": "Invalid proof of delivery",
+    "TASK_NOT_YOURS": "Task not assigned to you"
   }
 }

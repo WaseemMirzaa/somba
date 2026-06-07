@@ -14,13 +14,86 @@ const ORDINAL: Record<string, number> = {
   DELIVERED: 10,
 };
 
-export function deriveHeadline(itemStatuses: string[]): OrderStatus {
-  if (itemStatuses.length === 0) return 'PENDING_PAYMENT';
-  if (itemStatuses.every((s) => s === 'DELIVERED')) return 'DELIVERED';
-  if (itemStatuses.every((s) => s === 'CANCELLED' || s === 'REFUNDED')) return 'CANCELLED';
-  if (itemStatuses.some((s) => s === 'OUT_FOR_DELIVERY')) return 'OUT_FOR_DELIVERY';
+/**
+ * Guarded transition table: TRANSITIONS[fromStatus][event] = toStatus.
+ * This is the single source of truth for all legal item-status mutations.
+ */
+export const TRANSITIONS: Record<string, Record<string, OrderStatus>> = {
+  PENDING_PAYMENT: {
+    PAYMENT_CAPTURED: 'PAID',
+    PAYMENT_FAILED: 'CANCELLED',
+    TTL_EXPIRE: 'CANCELLED',
+    COD_PLACED: 'AUTO_PROCESSING',
+  },
+  PAID: {
+    COMMIT_INVENTORY: 'AUTO_PROCESSING',
+    OOS_AT_COMMIT: 'CANCELLED',
+  },
+  AUTO_PROCESSING: {
+    NOTIFY_SELLER: 'AWAITING_SELLER_CONFIRMATION',
+  },
+  AWAITING_SELLER_CONFIRMATION: {
+    SELLER_READY: 'READY_FOR_PICKUP',
+    SELLER_FLAG_UNAVAILABLE: 'CANCELLED',
+    SLA_NO_RESPONSE: 'ON_HOLD',
+  },
+  READY_FOR_PICKUP: {
+    RIDER_ASSIGNED: 'RIDER_ASSIGNED',
+  },
+  RIDER_ASSIGNED: {
+    RIDER_COLLECTED: 'PICKED_UP',
+  },
+  PICKED_UP: {
+    ARRIVE_WAREHOUSE: 'AT_WAREHOUSE',
+  },
+  AT_WAREHOUSE: {
+    SORT: 'SORTED',
+    WAREHOUSE_EXCEPTION: 'ON_HOLD',
+  },
+  SORTED: {
+    DISPATCH: 'OUT_FOR_DELIVERY',
+  },
+  OUT_FOR_DELIVERY: {
+    POD_CAPTURED: 'DELIVERED',
+    DELIVERY_FAIL: 'FAILED_DELIVERY',
+  },
+  FAILED_DELIVERY: {
+    RESCHEDULE: 'SORTED',
+    MAX_ATTEMPTS: 'ON_HOLD',
+  },
+  DELIVERED: {
+    RETURN_REQUEST: 'RETURN_REQUESTED',
+  },
+  RETURN_REQUESTED: {
+    RETURN_INTAKE: 'RETURNED',
+    RETURN_REJECT: 'DELIVERED',
+  },
+  RETURNED: {
+    REFUND: 'REFUNDED',
+  },
+  ON_HOLD: {
+    RESCHEDULE: 'SORTED',
+  },
+};
+
+export function deriveHeadline(itemStatuses: string[]): { status: OrderStatus; partial: boolean } {
+  if (itemStatuses.length === 0) return { status: 'PENDING_PAYMENT', partial: false };
+  if (itemStatuses.every((s) => s === 'DELIVERED')) return { status: 'DELIVERED', partial: false };
+  if (itemStatuses.every((s) => s === 'CANCELLED' || s === 'REFUNDED')) return { status: 'CANCELLED', partial: false };
+  if (itemStatuses.some((s) => s === 'OUT_FOR_DELIVERY')) {
+    const activeStatuses = new Set(itemStatuses.filter((s) => s !== 'CANCELLED' && s !== 'REFUNDED'));
+    const partial = activeStatuses.size > 1;
+    return { status: 'OUT_FOR_DELIVERY', partial };
+  }
   const active = itemStatuses.filter((s) => s !== 'CANCELLED' && s !== 'REFUNDED');
-  if (active.length === 0) return 'CANCELLED';
+  if (active.length === 0) return { status: 'CANCELLED', partial: false };
+
+  const activeStatuses = new Set(active);
   const min = active.reduce((a, b) => (ORDINAL[a] ?? 99) <= (ORDINAL[b] ?? 99) ? a : b);
-  return min as OrderStatus;
+  const status = min as OrderStatus;
+
+  const partial = activeStatuses.size > 1 &&
+    (status === 'OUT_FOR_DELIVERY' || status === 'DELIVERED' || status === 'PARTIALLY_REFUNDED');
+
+  return { status, partial };
 }
