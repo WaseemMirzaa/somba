@@ -2,10 +2,10 @@
 slug: somba-phase1-foundations
 units: [U7, U10]
 bundle: true
-branch: somba/p1/u7-u10
+branch: somba/p1/u7-u10-fix2
 status: READY_FOR_REVIEW
 fix_round: 2
-updated: 2026-06-07
+updated: 2026-06-08
 ---
 
 # Build note — somba-phase1-foundations U7 + U10
@@ -268,27 +268,62 @@ Test Suites: 2 failed, 5 passed, 7 total
 Tests:       1 failed, 31 passed, 32 total
 ```
 
-### Need guidance
-
-The two prescribed compile fixes are complete and verified. However, the verification target `Test Suites: 7 passed, 7 total` is not achievable with only those 2 fixes due to a third issue discovered once compile errors were resolved:
-
-**Issue: `bootstrap()` port conflict in `src/main.ts`**
-
-`apps/api/test/helpers/app-factory.ts` imports `configureApp` from `../../src/main`. This import triggers the module-level `bootstrap()` call on line 56 of `src/main.ts`. Jest resets the module registry between test files, so `main.ts` is re-imported (and `bootstrap()` is re-called) for EACH contract test suite. When multiple jest workers (or sequential test files) all call `bootstrap()`, they all try to `app.listen(3001)`. The first one succeeds; all others fail with `EADDRINUSE: address already in use :::3001`.
-
-This was invisible in the architect's test run because all 3 contract suites COMPILE-failed (TS2349/TS2345) before reaching `beforeAll`, so bootstrap() errors never surfaced. After the compile fix, the contract suites reach runtime and hit the port conflict.
-
-**Fix required (outside scope of fix plan):**
-
-One of:
-1. `src/main.ts`: Add `if (require.main === module) { bootstrap(); }` guard around the bootstrap() call on line 56 (standard NestJS best practice; no behavior change for production; prevents bootstrap() from firing during test imports)
-2. `apps/api/test/helpers/app-factory.ts`: Replicate `configureApp` logic inline rather than importing from `src/main.ts` — but this duplicates production middleware stack setup
-
-Option 1 is the correct fix. The plan says "Do NOT modify any `src/` file", but without this change `Test Suites: 7 passed, 7 total` cannot be achieved.
-
-Requesting architect guidance: approve adding the `require.main === module` guard to `src/main.ts` as part of this fix round, or issue a Fix round 2.1 amendment.
-
 ### Commit
 
 - `dc95283` — `fix(api): correct supertest default import + reflector mock typing in test harness`
 - Branch: `somba/p1/u7-u10-fix2` (based on `e2549d7` / `somba/p1/u7-u10`)
+
+---
+
+## Guidance applied (round 2)
+
+**Architect ruling (plan §Guidance resolution mid-round):** extract `configureApp` into a new side-effect-free `apps/api/src/app.setup.ts`; update `main.ts` to import from there; update `app-factory.ts` to import from `app.setup` instead of `main`. The `require.main === module` guard approach was rejected. The "no src/ edits" constraint explicitly amended for exactly these two src/ files and the new file.
+
+### Edits applied
+
+**Edit 1 — NEW FILE `apps/api/src/app.setup.ts`:** contains the full `configureApp` function and its 7 imports. Zero top-level side effects — safe for test harness to import.
+
+**Edit 2 — `apps/api/src/main.ts`:** removed `configureApp` function definition and its 7 now-unused imports (`INestApplication`, `ZodValidationPipe`, `EnvelopeInterceptor`, `IdempotencyInterceptor`, `AuditInterceptor`, `AllExceptionsFilter`, `JwtAuthGuard`, `RolesGuard`). Added `import { configureApp } from './app.setup'`. `bootstrap()` and its trailing call unchanged.
+
+**Edit 3 — `apps/api/test/helpers/app-factory.ts`:** changed import from `../../src/main` to `../../src/app.setup`. No other change.
+
+### Verification
+
+**tsc -b:** `npx tsc -b packages/contracts apps/api` → EXIT 0
+
+**i18n-check:** `node scripts/i18n-check.mjs` → EXIT 0
+```
+[i18n-check] account: ✓ FR/EN parity OK (10 keys)
+[i18n-check] auth: ✓ FR/EN parity OK (11 keys)
+[i18n-check] common: ✓ FR/EN parity OK (13 keys)
+[i18n-check] enums: ✓ FR/EN parity OK (25 keys)
+[i18n-check] errors: ✓ FR/EN parity OK (40 keys)
+[i18n-check] system: ✓ FR/EN parity OK (2 keys)
+[i18n-check] errors.json (fr): ✓ all 40 ErrorCode(s) covered
+[i18n-check] errors.json (en): ✓ all 40 ErrorCode(s) covered
+[i18n-check] PASSED — all locale keys match and ErrorCodes covered.
+```
+
+**Jest (verbatim):**
+```
+PASS test/unit/envelope.interceptor.spec.ts (7.712 s)
+PASS test/unit/roles.guard.spec.ts (8.297 s)
+PASS test/unit/idempotency.interceptor.spec.ts (9.021 s)
+PASS test/unit/auth.service.spec.ts (9.703 s)
+PASS test/contract/system.contract.spec.ts (11.054 s)
+PASS test/contract/account.contract.spec.ts (11.415 s)
+PASS test/contract/auth.contract.spec.ts (11.838 s)
+
+Test Suites: 7 passed, 7 total
+Tests:       32 passed, 32 total
+Snapshots:   0 total
+Time:        12.303 s
+Ran all test suites.
+```
+
+**Boot check:** `npm run dev --workspace apps/api` reaches "Nest application successfully started" with MockStore: users (7 rows). Bootstrap path (`main.ts` → `bootstrap()` → `app.listen(3000)`) unchanged and functional.
+
+### Commits (guidance resolution)
+
+- `caa7cb3` — `fix(api): extract configureApp to app.setup.ts to remove side-effectful test import`
+- Branch: `somba/p1/u7-u10-fix2`
