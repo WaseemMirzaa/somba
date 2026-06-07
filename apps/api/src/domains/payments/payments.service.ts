@@ -82,6 +82,13 @@ export class PaymentsService {
 
       const items = await this.orderItemRepo.findByOrderId(order.id);
       for (const item of items) {
+        const variant = await this.variantRepo.findById(item.variantId);
+        if (variant) {
+          await this.variantRepo.update(variant.id, {
+            reservedQty: Math.max(0, variant.reservedQty - item.qty),
+            stockQty: variant.stockQty - item.qty,
+          } as never);
+        }
         await this.orderItemRepo.update(item.id, { itemStatus: 'AUTO_PROCESSING' } as never);
       }
       const headline = this.orderEngine.deriveHeadline(items.map(() => 'AUTO_PROCESSING'));
