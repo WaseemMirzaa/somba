@@ -142,5 +142,21 @@
     "mustSetPassword": false,
     "createdAt": "2026-05-04T09:00:00.000Z",
     "deletedAt": null
+  },
+  {
+    "id": "usr_seller2",
+    "role": "seller",
+    "name": "Atelier Lubumbashi",
+    "email": "seller2@example.cd",
+    "phone": "+243820000010",
+    "passwordHash": "$argon2id$v=19$m=65536,t=3,p=4$0VR02n08swSu7ibl3YWCzA$8vMSKdKtjh3BK3s+wd0F/fmRGzOvc3ihPoo6WbQVrhw",
+    "status": "active",
+    "language": "fr",
+    "emailVerified": true,
+    "phoneVerified": true,
+    "suspensionReason": null,
+    "mustSetPassword": false,
+    "createdAt": "2026-05-01T08:00:00.000Z",
+    "deletedAt": null
   }
 ]

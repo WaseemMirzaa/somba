@@ -12,8 +12,13 @@
     "sku": "WH-001",
     "barcode": null,
     "weight": 0.35,
-    "images": ["https://placehold.co/400x400"],
-    "tags": ["audio", "bluetooth"],
+    "images": [
+      "https://placehold.co/400x400"
+    ],
+    "tags": [
+      "audio",
+      "bluetooth"
+    ],
     "status": "active",
     "createdAt": "2026-05-20T09:00:00.000Z",
     "deletedAt": null
@@ -31,10 +36,37 @@
     "sku": "TS-001",
     "barcode": null,
     "weight": 0.2,
-    "images": ["https://placehold.co/400x400"],
-    "tags": ["fashion"],
+    "images": [
+      "https://placehold.co/400x400"
+    ],
+    "tags": [
+      "fashion"
+    ],
     "status": "active",
     "createdAt": "2026-05-21T09:00:00.000Z",
+    "deletedAt": null
+  },
+  {
+    "id": "prod_003",
+    "sellerId": "usr_seller2",
+    "titleFr": "Mug en céramique",
+    "titleEn": "Ceramic Mug",
+    "descriptionFr": "Mug artisanal en céramique.",
+    "descriptionEn": "Handmade ceramic mug.",
+    "categoryId": "cat_fashion",
+    "basePrice": 9.99,
+    "compareAtPrice": null,
+    "sku": "MUG-001",
+    "barcode": null,
+    "weight": 0.4,
+    "images": [
+      "https://placehold.co/400x400"
+    ],
+    "tags": [
+      "home"
+    ],
+    "status": "active",
+    "createdAt": "2026-05-22T09:00:00.000Z",
     "deletedAt": null
   }
 ]

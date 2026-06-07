@@ -2,7 +2,9 @@
   {
     "id": "var_001",
     "productId": "prod_001",
-    "optionValues": { "Colour": "Noir" },
+    "optionValues": {
+      "Colour": "Noir"
+    },
     "price": 49.99,
     "sku": "WH-BLK",
     "stockQty": 25,
@@ -13,7 +15,9 @@
   {
     "id": "var_002",
     "productId": "prod_001",
-    "optionValues": { "Colour": "Blanc" },
+    "optionValues": {
+      "Colour": "Blanc"
+    },
     "price": 49.99,
     "sku": "WH-WHT",
     "stockQty": 3,
@@ -24,12 +28,27 @@
   {
     "id": "var_003",
     "productId": "prod_002",
-    "optionValues": { "Size": "M" },
+    "optionValues": {
+      "Size": "M"
+    },
     "price": 19.99,
     "sku": "TS-M",
     "stockQty": 50,
     "reservedQty": 0,
     "lowStockThreshold": 10,
     "createdAt": "2026-05-21T09:00:00.000Z"
+  },
+  {
+    "id": "var_004",
+    "productId": "prod_003",
+    "optionValues": {
+      "Colour": "Blanc"
+    },
+    "price": 9.99,
+    "sku": "MUG-WHT",
+    "stockQty": 40,
+    "reservedQty": 0,
+    "lowStockThreshold": 5,
+    "createdAt": "2026-05-22T09:00:00.000Z"
   }
 ]

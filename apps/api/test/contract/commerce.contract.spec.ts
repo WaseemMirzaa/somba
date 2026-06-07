@@ -104,4 +104,50 @@ describeSuite('Commerce contract (P2)', () => {
       expect(res.status).toBe(404);
     });
   });
+
+  describe('Multi-seller split (F6)', () => {
+    let msToken: string;
+    let msOrderId: string;
+
+    beforeAll(async () => {
+      const loginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ identifier: 'aline@example.cd', password: 'Passw0rd!' });
+      msToken = loginRes.body.data.accessToken as string;
+    });
+
+    it('a cart spanning two sellers yields two fulfilment groups', async () => {
+      // seller1 product (var_001) + seller2 product (var_004)
+      await request(app.getHttpServer())
+        .post('/cart')
+        .set('Authorization', `Bearer ${msToken}`)
+        .send({ variantId: 'var_001', qty: 1 })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post('/cart')
+        .set('Authorization', `Bearer ${msToken}`)
+        .send({ variantId: 'var_004', qty: 1 })
+        .expect(201);
+
+      const checkout = await request(app.getHttpServer())
+        .post('/checkout')
+        .set('Authorization', `Bearer ${msToken}`)
+        .send({ addressId: 'addr_buyer1a', paymentProvider: 'cod' });
+      expect(checkout.status).toBe(201);
+      msOrderId = checkout.body.data.id as string;
+
+      const order = await request(app.getHttpServer())
+        .get(`/orders/${msOrderId}`)
+        .set('Authorization', `Bearer ${msToken}`);
+      expect(order.status).toBe(200);
+
+      const sellerIds = new Set(
+        (order.body.data.items as { sellerId: string }[]).map((i) => i.sellerId),
+      );
+      expect(sellerIds.size).toBe(2);
+      expect(sellerIds.has('usr_seller1')).toBe(true);
+      expect(sellerIds.has('usr_seller2')).toBe(true);
+      expect((order.body.data.items as unknown[]).length).toBe(2);
+    });
+  });
 });
