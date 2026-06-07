@@ -15,7 +15,13 @@ void i18n
     supportedLngs: ['fr', 'en'],
     ns: ['common', 'auth', 'account', 'errors', 'enums', 'system'],
     defaultNS: 'common',
-    backend: { loadPath: `${API_BASE}/i18n/{{lng}}/{{ns}}` },
+    backend: {
+      loadPath: `${API_BASE}/i18n/{{lng}}/{{ns}}`,
+      parse: (data: string) => {
+        const payload = JSON.parse(data) as { ok?: boolean; data?: unknown };
+        return (payload?.ok ? payload.data : payload) as Record<string, unknown>;
+      },
+    },
     interpolation: { escapeValue: false },
     react: { useSuspense: true },
   });
