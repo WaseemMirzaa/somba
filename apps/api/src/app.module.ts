@@ -8,7 +8,7 @@ import { ThrottlerModuleConfig } from './common/throttler.config';
 import { SharedServicesModule } from './shared-services/shared-services.module';
 import { SystemModule } from './domains/system/system.module';
 import { AuthModule } from './domains/auth/auth.module';
-// imported by U7: AccountModule
+import { AccountModule } from './domains/account/account.module';
 
 @Module({
   imports: [
@@ -23,6 +23,7 @@ import { AuthModule } from './domains/auth/auth.module';
     SharedServicesModule,
     SystemModule,
     AuthModule,
+    AccountModule,
   ],
 })
 export class AppModule {}
