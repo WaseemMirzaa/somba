@@ -18,7 +18,7 @@ async function refreshAccessToken(): Promise<string> {
     throw new ApiError(json.error?.code ?? 'AUTH.REFRESH_INVALID', res.status);
   }
   const tokens = json.data as AuthTokens;
-  useSessionStore.getState().setSession(tokens.accessToken, tokens.refreshToken, useSessionStore.getState().user!);
+  useSessionStore.getState().setTokens(tokens.accessToken, tokens.refreshToken);
   return tokens.accessToken;
 }
 

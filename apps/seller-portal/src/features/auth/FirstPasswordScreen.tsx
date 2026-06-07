@@ -2,24 +2,32 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { zFirstPasswordReq, type FirstPasswordReq } from '@somba/contracts';
-import { Button, Input } from '@somba/ui-web';
+import { zFirstPasswordReq, type FirstPasswordReq, type PublicUser } from '@somba/contracts';
+import { Button, Input, useToast } from '@somba/ui-web';
 import { useFirstPassword } from '../../api/hooks/auth';
-import { useMe } from '../../api/hooks/account';
+import { apiFetch } from '../../api/client';
+import { ApiError, errorKey } from '../../api/errors';
+import { useSessionStore } from '../../stores/session';
 
 export function FirstPasswordScreen() {
   const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const first = useFirstPassword();
-  const { refetch } = useMe();
+  const { toast } = useToast();
   const { register, handleSubmit, formState: { errors } } = useForm<FirstPasswordReq>({
     resolver: zodResolver(zFirstPasswordReq),
   });
 
   const onSubmit = handleSubmit(async (data) => {
-    await first.mutateAsync(data);
-    await refetch();
-    navigate('/');
+    try {
+      await first.mutateAsync(data);
+      const me = await apiFetch<PublicUser>('/me');
+      useSessionStore.getState().setUser(me);
+      navigate('/');
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : 'INTERNAL';
+      toast({ message: t(errorKey(code)), tone: 'error' });
+    }
   });
 
   return (

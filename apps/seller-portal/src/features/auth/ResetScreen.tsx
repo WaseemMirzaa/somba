@@ -22,6 +22,7 @@ export function ResetScreen() {
 
   const onSubmit = handleSubmit(async (data) => {
     await reset.mutateAsync(data);
+    sessionStorage.removeItem('somba.devOtp');
     toast({ message: t('password.resetDone'), tone: 'success' });
     navigate('/login');
   });

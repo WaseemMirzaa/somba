@@ -7,6 +7,7 @@ type SessionState = {
   accessToken: string | null;
   user: PublicUser | null;
   setSession: (accessToken: string, refreshToken: string, user: PublicUser) => void;
+  setTokens: (accessToken: string, refreshToken: string) => void;
   setUser: (user: PublicUser) => void;
   clear: () => void;
 };
@@ -17,6 +18,10 @@ export const useSessionStore = create<SessionState>((set) => ({
   setSession: (accessToken, refreshToken, user) => {
     localStorage.setItem(REFRESH_KEY, refreshToken);
     set({ accessToken, user });
+  },
+  setTokens: (accessToken, refreshToken) => {
+    localStorage.setItem(REFRESH_KEY, refreshToken);
+    set({ accessToken });
   },
   setUser: (user) => set({ user }),
   clear: () => {

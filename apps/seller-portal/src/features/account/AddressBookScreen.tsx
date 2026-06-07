@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EmptyState, Modal, useToast } from '@somba/ui-web';
+import { Button, EmptyState, Modal, Skeleton, useToast } from '@somba/ui-web';
 import { useAddresses, useCreateAddress, useDeleteAddress, useUpdateAddress } from '../../api/hooks/account';
 import { AddressFormModal } from './AddressFormModal';
+import { ApiError, errorKey } from '../../api/errors';
 import type { Address } from '@somba/contracts';
 
 export function AddressBookScreen() {
   const { t } = useTranslation('account');
   const { toast } = useToast();
-  const { data: addresses = [], isLoading } = useAddresses();
+  const { data: addresses = [], isLoading, refetch } = useAddresses();
   const create = useCreateAddress();
   const update = useUpdateAddress();
   const del = useDeleteAddress();
@@ -16,7 +17,15 @@ export function AddressBookScreen() {
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Address | null>(null);
 
-  if (isLoading) return <p>{t('common:state.loading', { defaultValue: 'Chargement…' })}</p>;
+  if (isLoading) {
+    return (
+      <div className="mt-6 space-y-3">
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-20 w-full" />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -55,7 +64,21 @@ export function AddressBookScreen() {
       />
       <Modal open={!!deleting} onClose={() => setDeleting(null)} title={t('addresses.deleteConfirm')}
         footer={<><Button variant="ghost" onClick={() => setDeleting(null)}>{t('common:actions.cancel', { defaultValue: 'Annuler' })}</Button>
-        <Button variant="danger" onClick={async () => { if (deleting) { await del.mutateAsync(deleting.id); toast({ message: t('addresses.deleted'), tone: 'success' }); setDeleting(null); } }}>{t('common:actions.delete', { defaultValue: 'Supprimer' })}</Button></>}>
+        <Button variant="danger" onClick={async () => {
+          if (!deleting) return;
+          try {
+            await del.mutateAsync(deleting.id);
+            toast({ message: t('addresses.deleted'), tone: 'success' });
+          } catch (e) {
+            const code = e instanceof ApiError ? e.code : 'INTERNAL';
+            toast({ message: t(errorKey(code)), tone: 'error' });
+            if (code === 'ACCOUNT.ADDRESS_NOT_FOUND') {
+              void refetch();
+            }
+          } finally {
+            setDeleting(null);
+          }
+        }}>{t('common:actions.delete', { defaultValue: 'Supprimer' })}</Button></>}>
         <p>{t('addresses.deleteConfirm')}</p>
       </Modal>
     </div>

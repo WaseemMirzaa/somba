@@ -3,7 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zAddressReq, type Address, type AddressReq } from '@somba/contracts';
-import { Button, Input, Modal, Select } from '@somba/ui-web';
+import { Button, Input, Modal, Select, useToast } from '@somba/ui-web';
+import { ApiError, errorKey } from '../../api/errors';
 
 export function AddressFormModal({
   open,
@@ -17,7 +18,8 @@ export function AddressFormModal({
   onSave: (body: AddressReq) => Promise<void>;
 }) {
   const { t } = useTranslation('account');
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<AddressReq>({
+  const { toast } = useToast();
+  const { register, handleSubmit, reset, setError, formState: { errors, isSubmitting } } = useForm<AddressReq>({
     resolver: zodResolver(zAddressReq),
     defaultValues: { city: 'Kinshasa', isDefault: false, geoLat: -4.32, geoLong: 15.31 },
   });
@@ -54,7 +56,26 @@ export function AddressFormModal({
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>{t('common:actions.cancel', { defaultValue: 'Annuler' })}</Button>
-          <Button loading={isSubmitting} onClick={handleSubmit((d) => onSave(d))}>{t('common:actions.save', { defaultValue: 'Enregistrer' })}</Button>
+          <Button
+            loading={isSubmitting}
+            onClick={handleSubmit(async (d) => {
+              try {
+                await onSave(d);
+              } catch (e) {
+                const code = e instanceof ApiError ? e.code : 'INTERNAL';
+                const fields = e instanceof ApiError ? e.fields : undefined;
+                if (fields) {
+                  for (const [name, msg] of Object.entries(fields)) {
+                    setError(name as keyof AddressReq, { message: msg });
+                  }
+                } else {
+                  toast({ message: t(errorKey(code)), tone: 'error' });
+                }
+              }
+            })}
+          >
+            {t('common:actions.save', { defaultValue: 'Enregistrer' })}
+          </Button>
         </>
       }
     >

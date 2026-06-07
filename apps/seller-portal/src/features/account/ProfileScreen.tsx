@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { zUpdateMeReq, type UpdateMeReq } from '@somba/contracts';
-import { Button, Input, StatusChip, useToast } from '@somba/ui-web';
+import { Button, Input, Skeleton, StatusChip, useToast } from '@somba/ui-web';
 import { useMe, useUpdateMe } from '../../api/hooks/account';
 
 const statusTone: Record<string, 'success' | 'warning' | 'danger'> = {
@@ -21,7 +21,16 @@ export function ProfileScreen() {
     resolver: zodResolver(zUpdateMeReq),
   });
 
-  if (isLoading || !me) return <p>{t('common:state.loading', { defaultValue: 'Chargement…' })}</p>;
+  if (isLoading || !me) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
+      </div>
+    );
+  }
 
   const onEdit = () => reset({ name: me.name, email: me.email ?? undefined, phone: me.phone ?? undefined });
 
