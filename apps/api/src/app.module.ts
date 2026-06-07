@@ -7,7 +7,7 @@ import { CommonModule } from './common/common.module';
 import { ThrottlerModuleConfig } from './common/throttler.config';
 import { SharedServicesModule } from './shared-services/shared-services.module';
 import { SystemModule } from './domains/system/system.module';
-// imported by U6: AuthModule
+import { AuthModule } from './domains/auth/auth.module';
 // imported by U7: AccountModule
 
 @Module({
@@ -22,6 +22,7 @@ import { SystemModule } from './domains/system/system.module';
     // imported by CommonModule so AuditInterceptor gets the real AuditService.
     SharedServicesModule,
     SystemModule,
+    AuthModule,
   ],
 })
 export class AppModule {}
