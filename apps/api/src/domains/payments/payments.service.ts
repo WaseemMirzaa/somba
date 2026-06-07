@@ -6,6 +6,7 @@ import type { IOrderRepository } from '../../datasource/interfaces/order.reposit
 import type { IOrderItemRepository } from '../../datasource/interfaces/order-item.repository.interface';
 import type { IVariantRepository } from '../../datasource/interfaces/variant.repository.interface';
 import { OrderEngineService } from '../../engine/order-engine.service';
+import { FulfilmentService } from '../fulfilment/fulfilment.service';
 import { AppError } from '../../utils/errors';
 
 @Injectable()
@@ -16,6 +17,7 @@ export class PaymentsService {
     @Inject(REPO.ORDER_ITEM) private readonly orderItemRepo: IOrderItemRepository,
     @Inject(REPO.VARIANT) private readonly variantRepo: IVariantRepository,
     private readonly orderEngine: OrderEngineService,
+    private readonly fulfilment: FulfilmentService,
   ) {}
 
   async pay(buyerId: string, dto: PaymentReq, idempotencyKey?: string): Promise<PaymentDto> {
@@ -62,9 +64,11 @@ export class PaymentsService {
         reservationExpiresAt: null,
       } as never);
 
-      // Re-read order status (set by transition's recomputeHeadline)
+      // Fan-out: advance items to AWAITING_SELLER_CONFIRMATION
+      await this.fulfilment.autoProcess(order.id);
+
+      // Re-read order status after fan-out recomputed the headline
       const fresh = await this.orderRepo.findById(order.id);
-      // TODO(U3): call this.fulfilment.autoProcess(order.id) here after FulfilmentModule is wired
       return this.toDto(payment, fresh!.status);
     }
 
@@ -102,9 +106,11 @@ export class PaymentsService {
         reservationExpiresAt: null,
       } as never);
 
-      // Re-read order status (set by transition's recomputeHeadline)
+      // Fan-out: advance items to AWAITING_SELLER_CONFIRMATION
+      await this.fulfilment.autoProcess(order.id);
+
+      // Re-read order status after fan-out recomputed the headline
       const fresh = await this.orderRepo.findById(order.id);
-      // TODO(U3): call this.fulfilment.autoProcess(order.id) here after FulfilmentModule is wired
       return this.toDto(payment, fresh!.status);
     }
 

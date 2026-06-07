@@ -14,3 +14,6 @@ export * from './dto/catalogue.dto';
 export * from './dto/cart.dto';
 export * from './dto/order.dto';
 export * from './dto/payment.dto';
+// P3 fulfilment DTOs
+export * from './dto/seller-fulfilment.dto';
+export * from './dto/rider.dto';
