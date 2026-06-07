@@ -11,8 +11,9 @@ export function resolveZoneId(
   zones: ZoneRow[],
 ): string | null {
   const communeNorm = commune.trim().toLowerCase();
+  const cityNorm = city.trim().toLowerCase();
   const match = zones.find(
-    (z) => z.city === city && z.name.trim().toLowerCase() === communeNorm,
+    (z) => z.city.trim().toLowerCase() === cityNorm && z.name.trim().toLowerCase() === communeNorm,
   );
   return match?.id ?? null;
 }

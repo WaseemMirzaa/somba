@@ -88,6 +88,51 @@ export class CartService {
     return this.buildDto(cart, locale);
   }
 
+  /** Resolved, filtered cart lines for checkout — single source of truth for
+   *  pricing, reservation, and order-item creation. Excludes lines whose
+   *  product is deleted or not active (same filter as buildDto). */
+  async getCheckoutLines(
+    buyerId: string,
+  ): Promise<
+    {
+      cartItemId: string;
+      variant: { id: string; productId: string; price: number; stockQty: number; reservedQty: number; optionValues: Record<string, string> | null };
+      product: { id: string; sellerId: string; titleFr: string | null; titleEn: string | null };
+      qty: number;
+      priceSnapshot: number;
+    }[]
+  > {
+    const cart = await this.getOrCreateCart(buyerId);
+    const rows = await this.cartItemRepo.findByCartId(cart.id);
+    const lines = [];
+    for (const row of rows) {
+      const variant = await this.variantRepo.findById(row.variantId);
+      if (!variant) continue;
+      const product = await this.productRepo.findById(variant.productId);
+      if (!product || product.deletedAt || product.status !== 'active') continue;
+      lines.push({
+        cartItemId: row.id,
+        variant: {
+          id: variant.id,
+          productId: variant.productId,
+          price: variant.price,
+          stockQty: variant.stockQty,
+          reservedQty: variant.reservedQty,
+          optionValues: variant.optionValues,
+        },
+        product: {
+          id: product.id,
+          sellerId: product.sellerId,
+          titleFr: product.titleFr,
+          titleEn: product.titleEn,
+        },
+        qty: row.qty,
+        priceSnapshot: row.priceSnapshot,
+      });
+    }
+    return lines;
+  }
+
   async addItem(buyerId: string, dto: AddCartItemReq, locale: Locale): Promise<CartDto> {
     const variant = await this.variantRepo.findById(dto.variantId);
     if (!variant) throw new AppError('NOT_FOUND', 404);

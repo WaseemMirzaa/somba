@@ -59,6 +59,9 @@ export class OrdersService {
     const cartDto = await this.cartService.getCart(buyerId, locale);
     if (cartDto.items.length === 0) throw new AppError('CHECKOUT.EMPTY_CART', 422);
 
+    const lines = await this.cartService.getCheckoutLines(buyerId);
+    if (lines.length === 0) throw new AppError('CHECKOUT.EMPTY_CART', 422);
+
     const address = await this.addressRepo.findById(dto.addressId);
     if (!address || address.userId !== buyerId || address.deletedAt) {
       throw new AppError('ACCOUNT.ADDRESS_NOT_FOUND', 404);
@@ -70,6 +73,7 @@ export class OrdersService {
       name: string;
     }[];
     const zoneId = address.zoneId ?? resolveZoneId(address.city, address.commune, zones);
+    if (!zoneId) throw new AppError('CHECKOUT.ZONE_UNAVAILABLE', 422);
     const deliveryFee = await this.getDeliveryFee(zoneId);
     const total = Math.round((cartDto.subtotal - cartDto.discount + deliveryFee) * 100) / 100;
 
@@ -82,23 +86,20 @@ export class OrdersService {
       }
     }
 
-    const cart = await this.cartRepo.findByBuyerId(buyerId);
-    if (!cart) throw new AppError('NOT_FOUND', 404);
-    const cartItems = await this.cartItemRepo.findByCartId(cart.id);
-
-    for (const item of cartItems) {
-      const variant = await this.variantRepo.findById(item.variantId);
-      if (!variant) throw new AppError('NOT_FOUND', 404);
-      const available = variant.stockQty - variant.reservedQty;
-      if (available < item.qty) throw new AppError('CHECKOUT.OUT_OF_STOCK', 409);
-      if (variant.price !== item.priceSnapshot) throw new AppError('CHECKOUT.PRICE_CHANGED', 409);
-      await this.variantRepo.update(variant.id, {
-        reservedQty: variant.reservedQty + item.qty,
+    for (const line of lines) {
+      const available = line.variant.stockQty - line.variant.reservedQty;
+      if (available < line.qty) throw new AppError('CHECKOUT.OUT_OF_STOCK', 409);
+      if (line.variant.price !== line.priceSnapshot) throw new AppError('CHECKOUT.PRICE_CHANGED', 409);
+      await this.variantRepo.update(line.variant.id, {
+        reservedQty: line.variant.reservedQty + line.qty,
       } as never);
     }
 
     const ttlMin = await this.getReservationTtlMinutes();
     const reservationExpiresAt = new Date(Date.now() + ttlMin * 60_000).toISOString();
+
+    const cart = await this.cartRepo.findByBuyerId(buyerId);
+    if (!cart) throw new AppError('NOT_FOUND', 404);
 
     const order = await this.orderRepo.create({
       buyerId,
@@ -119,24 +120,23 @@ export class OrdersService {
     } as never);
 
     const sellerGroups = new Map<string, string>();
-    for (const item of cartItems) {
-      const variant = await this.variantRepo.findById(item.variantId);
-      if (!variant) continue;
-      const product = await this.productRepo.findById(variant.productId);
-      if (!product) continue;
-      if (!sellerGroups.has(product.sellerId)) {
-        sellerGroups.set(product.sellerId, `fg_${product.sellerId}`);
+    for (const line of lines) {
+      if (!sellerGroups.has(line.product.sellerId)) {
+        sellerGroups.set(line.product.sellerId, `fg_${line.product.sellerId}`);
       }
       await this.orderItemRepo.create({
         orderId: order.id,
-        sellerId: product.sellerId,
-        variantId: variant.id,
-        productTitle: pickTitle(product, locale),
-        optionValues: variant.optionValues,
-        qty: item.qty,
-        unitPrice: item.priceSnapshot,
+        sellerId: line.product.sellerId,
+        variantId: line.variant.id,
+        productTitle: pickTitle(
+          { titleFr: line.product.titleFr, titleEn: line.product.titleEn } as Product,
+          locale,
+        ),
+        optionValues: line.variant.optionValues,
+        qty: line.qty,
+        unitPrice: line.priceSnapshot,
         itemStatus: 'PENDING_PAYMENT',
-        fulfilmentGroup: sellerGroups.get(product.sellerId)!,
+        fulfilmentGroup: sellerGroups.get(line.product.sellerId)!,
         cancelReason: null,
       } as never);
     }
