@@ -53,7 +53,7 @@ describe('RolesGuard unit', () => {
       );
       // Override reflector on guard to return the expected roles
       const reflector = (guard as unknown as { reflector: Reflector }).reflector;
-      jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: string) => {
+      jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: unknown) => {
         if (key === 'roles') return ['buyer'];
         return undefined;
       });
@@ -72,7 +72,7 @@ describe('RolesGuard unit', () => {
       );
 
       const reflector = (guard as unknown as { reflector: Reflector }).reflector;
-      jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: string) => {
+      jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: unknown) => {
         if (key === 'capabilities') return ['approve_seller'];
         return undefined;
       });
@@ -92,7 +92,7 @@ describe('RolesGuard unit', () => {
       );
 
       const reflector = (guard as unknown as { reflector: Reflector }).reflector;
-      jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: string) => {
+      jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: unknown) => {
         if (key === 'capabilities') return ['approve_seller'];
         return undefined;
       });

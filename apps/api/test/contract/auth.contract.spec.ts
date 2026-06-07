@@ -1,4 +1,4 @@
-import * as request from 'supertest';
+import request from 'supertest';
 import type { INestApplication } from '@nestjs/common';
 import { createTestApp } from '../helpers/app-factory';
 
