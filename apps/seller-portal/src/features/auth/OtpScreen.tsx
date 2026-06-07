@@ -28,6 +28,7 @@ export function OtpScreen() {
   const onSubmit = handleSubmit(async (data) => {
     try {
       const res = await verify.mutateAsync(data);
+      sessionStorage.removeItem('somba.devOtp');
       if ('accessToken' in res) {
         useSessionStore.setState({ accessToken: res.accessToken });
         localStorage.setItem('somba.seller.refresh', res.refreshToken);

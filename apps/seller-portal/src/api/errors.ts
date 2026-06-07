@@ -11,5 +11,5 @@ export class ApiError extends Error {
 }
 
 export function errorKey(code: string): string {
-  return code.includes('.') ? `errors:${code}` : `errors:${code}`;
+  return `errors:${code}`;
 }
