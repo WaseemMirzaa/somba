@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "id": "cat_electronics",
+    "parentId": null,
+    "nameFr": "Électronique",
+    "nameEn": "Electronics",
+    "slug": "electronics",
+    "icon": null,
+    "displayOrder": 1,
+    "active": true,
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "cat_fashion",
+    "parentId": null,
+    "nameFr": "Mode",
+    "nameEn": "Fashion",
+    "slug": "fashion",
+    "icon": null,
+    "displayOrder": 2,
+    "active": true,
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  }
+]

@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "id": "promo_welcome10",
+    "code": "WELCOME10",
+    "labelFr": "Bienvenue -10%",
+    "labelEn": "Welcome -10%",
+    "type": "percent",
+    "value": 10,
+    "minOrder": 30,
+    "usageLimit": 1000,
+    "perUserLimit": 1,
+    "usedCount": 0,
+    "scope": "platform",
+    "scopeRef": null,
+    "startAt": "2026-01-01T00:00:00.000Z",
+    "endAt": "2027-12-31T23:59:59.000Z",
+    "active": true,
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  }
+]

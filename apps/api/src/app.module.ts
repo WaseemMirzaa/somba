@@ -9,6 +9,10 @@ import { SharedServicesModule } from './shared-services/shared-services.module';
 import { SystemModule } from './domains/system/system.module';
 import { AuthModule } from './domains/auth/auth.module';
 import { AccountModule } from './domains/account/account.module';
+import { CatalogueModule } from './domains/catalogue/catalogue.module';
+import { CartModule } from './domains/cart/cart.module';
+import { OrdersModule } from './domains/orders/orders.module';
+import { PaymentsModule } from './domains/payments/payments.module';
 
 @Module({
   imports: [
@@ -24,6 +28,10 @@ import { AccountModule } from './domains/account/account.module';
     SystemModule,
     AuthModule,
     AccountModule,
+    CatalogueModule,
+    CartModule,
+    OrdersModule,
+    PaymentsModule,
   ],
 })
 export class AppModule {}

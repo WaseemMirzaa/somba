@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "id": "zone_kin_gombe",
+    "city": "Kinshasa",
+    "name": "Gombe",
+    "bounds": null,
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "zone_kin_limete",
+    "city": "Kinshasa",
+    "name": "Limete",
+    "bounds": null,
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  }
+]

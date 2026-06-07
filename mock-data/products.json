@@ -1,1 +1,40 @@
-[]
+[
+  {
+    "id": "prod_001",
+    "sellerId": "usr_seller1",
+    "titleFr": "Casque audio sans fil",
+    "titleEn": "Wireless Headphones",
+    "descriptionFr": "Casque Bluetooth avec réduction de bruit.",
+    "descriptionEn": "Bluetooth headphones with noise cancellation.",
+    "categoryId": "cat_electronics",
+    "basePrice": 49.99,
+    "compareAtPrice": 64.99,
+    "sku": "WH-001",
+    "barcode": null,
+    "weight": 0.35,
+    "images": ["https://placehold.co/400x400"],
+    "tags": ["audio", "bluetooth"],
+    "status": "active",
+    "createdAt": "2026-05-20T09:00:00.000Z",
+    "deletedAt": null
+  },
+  {
+    "id": "prod_002",
+    "sellerId": "usr_seller1",
+    "titleFr": "T-shirt coton",
+    "titleEn": "Cotton T-shirt",
+    "descriptionFr": "T-shirt 100% coton.",
+    "descriptionEn": "100% cotton t-shirt.",
+    "categoryId": "cat_fashion",
+    "basePrice": 19.99,
+    "compareAtPrice": null,
+    "sku": "TS-001",
+    "barcode": null,
+    "weight": 0.2,
+    "images": ["https://placehold.co/400x400"],
+    "tags": ["fashion"],
+    "status": "active",
+    "createdAt": "2026-05-21T09:00:00.000Z",
+    "deletedAt": null
+  }
+]

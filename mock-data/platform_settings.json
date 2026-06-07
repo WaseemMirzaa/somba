@@ -9,7 +9,7 @@
   {
     "id": "set_delivery_fee_by_zone",
     "settingKey": "delivery_fee_by_zone",
-    "value": {},
+    "value": { "zone_kin_gombe": { "usd": 3.0 }, "zone_kin_limete": { "usd": 4.0 } },
     "updatedBy": "usr_superadmin",
     "updatedAt": "2026-05-01T08:00:00.000Z"
   },

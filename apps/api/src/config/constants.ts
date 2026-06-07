@@ -9,6 +9,17 @@ export const REPO = {
   AUDIT: Symbol('AUDIT_REPO'),
   IDEMPOTENCY: Symbol('IDEMPOTENCY_REPO'),
   FX_RATE: Symbol('FX_RATE_REPO'),
+  CATEGORY: Symbol('CATEGORY_REPO'),
+  PRODUCT: Symbol('PRODUCT_REPO'),
+  VARIANT: Symbol('VARIANT_REPO'),
+  CART: Symbol('CART_REPO'),
+  CART_ITEM: Symbol('CART_ITEM_REPO'),
+  ORDER: Symbol('ORDER_REPO'),
+  ORDER_ITEM: Symbol('ORDER_ITEM_REPO'),
+  PAYMENT: Symbol('PAYMENT_REPO'),
+  PROMO_CODE: Symbol('PROMO_CODE_REPO'),
+  BANNER: Symbol('BANNER_REPO'),
+  ZONE: Symbol('ZONE_REPO'),
 } as const;
 
 export const INTEGRATION = {

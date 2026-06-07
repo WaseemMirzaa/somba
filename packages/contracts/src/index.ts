@@ -10,3 +10,7 @@ export * from './dto/user.dto';
 export * from './dto/account.dto';
 export * from './dto/address.dto';
 export * from './dto/system.dto';
+export * from './dto/catalogue.dto';
+export * from './dto/cart.dto';
+export * from './dto/order.dto';
+export * from './dto/payment.dto';

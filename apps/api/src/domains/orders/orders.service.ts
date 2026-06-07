@@ -1,0 +1,224 @@
+import { Injectable, Inject } from '@nestjs/common';
+import type { Locale, CheckoutReq, OrderDto } from '@somba/contracts';
+import { REPO } from '../../config/constants';
+import type { IOrderRepository } from '../../datasource/interfaces/order.repository.interface';
+import type { IOrderItemRepository } from '../../datasource/interfaces/order-item.repository.interface';
+import type { ICartRepository } from '../../datasource/interfaces/cart.repository.interface';
+import type { ICartItemRepository } from '../../datasource/interfaces/cart-item.repository.interface';
+import type { IVariantRepository } from '../../datasource/interfaces/variant.repository.interface';
+import type { IProductRepository, Product } from '../../datasource/interfaces/product.repository.interface';
+import type { IAddressRepository } from '../../datasource/interfaces/address.repository.interface';
+import type { IPlatformSettingRepository } from '../../datasource/interfaces/platform-setting.repository.interface';
+import type { IPromoCodeRepository } from '../../datasource/interfaces/promo-code.repository.interface';
+import { CartService } from '../cart/cart.service';
+import { OrderEngineService } from '../../engine/order-engine.service';
+import { AppError } from '../../utils/errors';
+import { resolveZoneId } from '../../utils/zone';
+import { MockStore } from '../../datasource/mock/mock-store';
+
+function pickTitle(p: Product, locale: Locale): string {
+  return locale === 'en' ? p.titleEn ?? p.titleFr ?? '' : p.titleFr ?? p.titleEn ?? '';
+}
+
+@Injectable()
+export class OrdersService {
+  constructor(
+    @Inject(REPO.ORDER) private readonly orderRepo: IOrderRepository,
+    @Inject(REPO.ORDER_ITEM) private readonly orderItemRepo: IOrderItemRepository,
+    @Inject(REPO.CART) private readonly cartRepo: ICartRepository,
+    @Inject(REPO.CART_ITEM) private readonly cartItemRepo: ICartItemRepository,
+    @Inject(REPO.VARIANT) private readonly variantRepo: IVariantRepository,
+    @Inject(REPO.PRODUCT) private readonly productRepo: IProductRepository,
+    @Inject(REPO.ADDRESS) private readonly addressRepo: IAddressRepository,
+    @Inject(REPO.PLATFORM_SETTING) private readonly settingsRepo: IPlatformSettingRepository,
+    @Inject(REPO.PROMO_CODE) private readonly promoRepo: IPromoCodeRepository,
+    private readonly cartService: CartService,
+    private readonly orderEngine: OrderEngineService,
+    private readonly mockStore: MockStore,
+  ) {}
+
+  private async getDeliveryFee(zoneId: string | null): Promise<number> {
+    if (!zoneId) return 0;
+    const setting = await this.settingsRepo.getByKey('delivery_fee_by_zone');
+    const map = (setting?.value ?? {}) as Record<string, { usd?: number }>;
+    return map[zoneId]?.usd ?? 0;
+  }
+
+  private async getReservationTtlMinutes(): Promise<number> {
+    const setting = await this.settingsRepo.getByKey('reservation_ttl_minutes');
+    const minutes = (setting?.value as { minutes?: number } | undefined)?.minutes;
+    return minutes ?? 30;
+  }
+
+  private async getCodCap(): Promise<number> {
+    const setting = await this.settingsRepo.getByKey('cod_max_order_value');
+    return (setting?.value as { usd?: number } | undefined)?.usd ?? 150;
+  }
+
+  async checkout(buyerId: string, dto: CheckoutReq, locale: Locale): Promise<OrderDto> {
+    const cartDto = await this.cartService.getCart(buyerId, locale);
+    if (cartDto.items.length === 0) throw new AppError('VALIDATION.FAILED', 422);
+
+    const address = await this.addressRepo.findById(dto.addressId);
+    if (!address || address.userId !== buyerId || address.deletedAt) {
+      throw new AppError('ACCOUNT.ADDRESS_NOT_FOUND', 404);
+    }
+
+    const zones = Array.from(this.mockStore.table('zones').values()) as {
+      id: string;
+      city: string;
+      name: string;
+    }[];
+    const zoneId = address.zoneId ?? resolveZoneId(address.city, address.commune, zones);
+    const deliveryFee = await this.getDeliveryFee(zoneId);
+    const total = Math.round((cartDto.subtotal - cartDto.discount + deliveryFee) * 100) / 100;
+
+    if (dto.paymentProvider === 'cod') {
+      const cap = await this.getCodCap();
+      if (total > cap) throw new AppError('CHECKOUT.COD_CAP_EXCEEDED', 422);
+      const codEnabled = await this.settingsRepo.getByKey('cod_enabled');
+      if (!(codEnabled?.value as { enabled?: boolean } | undefined)?.enabled) {
+        throw new AppError('CHECKOUT.COD_CAP_EXCEEDED', 422);
+      }
+    }
+
+    const cart = await this.cartRepo.findByBuyerId(buyerId);
+    if (!cart) throw new AppError('NOT_FOUND', 404);
+    const cartItems = await this.cartItemRepo.findByCartId(cart.id);
+
+    for (const item of cartItems) {
+      const variant = await this.variantRepo.findById(item.variantId);
+      if (!variant) throw new AppError('NOT_FOUND', 404);
+      const available = variant.stockQty - variant.reservedQty;
+      if (available < item.qty) throw new AppError('CHECKOUT.OUT_OF_STOCK', 409);
+      if (variant.price !== item.priceSnapshot) throw new AppError('CHECKOUT.PRICE_CHANGED', 409);
+      await this.variantRepo.update(variant.id, {
+        reservedQty: variant.reservedQty + item.qty,
+      } as never);
+    }
+
+    const ttlMin = await this.getReservationTtlMinutes();
+    const reservationExpiresAt = new Date(Date.now() + ttlMin * 60_000).toISOString();
+
+    const order = await this.orderRepo.create({
+      buyerId,
+      status: 'PENDING_PAYMENT',
+      subtotal: cartDto.subtotal,
+      discount: cartDto.discount,
+      deliveryFee,
+      total,
+      currency: 'USD',
+      fxRateSnapshot: null,
+      paymentId: null,
+      promoId: cart.promoId,
+      deliveryZoneId: zoneId,
+      addressSnapshot: address as unknown as Record<string, unknown>,
+      note: dto.note ?? null,
+      reservationExpiresAt,
+      deletedAt: null,
+    } as never);
+
+    const sellerGroups = new Map<string, string>();
+    for (const item of cartItems) {
+      const variant = await this.variantRepo.findById(item.variantId);
+      if (!variant) continue;
+      const product = await this.productRepo.findById(variant.productId);
+      if (!product) continue;
+      if (!sellerGroups.has(product.sellerId)) {
+        sellerGroups.set(product.sellerId, `fg_${product.sellerId}`);
+      }
+      await this.orderItemRepo.create({
+        orderId: order.id,
+        sellerId: product.sellerId,
+        variantId: variant.id,
+        productTitle: pickTitle(product, locale),
+        optionValues: variant.optionValues,
+        qty: item.qty,
+        unitPrice: item.priceSnapshot,
+        itemStatus: 'PENDING_PAYMENT',
+        fulfilmentGroup: sellerGroups.get(product.sellerId)!,
+        cancelReason: null,
+      } as never);
+    }
+
+    if (cart.promoId) {
+      const promo = await this.promoRepo.findById(cart.promoId);
+      if (promo) {
+        await this.promoRepo.update(promo.id, { usedCount: promo.usedCount + 1 } as never);
+      }
+    }
+
+    await this.cartItemRepo.deleteByCartId(cart.id);
+    await this.cartRepo.update(cart.id, { promoCode: null, promoId: null } as never);
+
+    return this.toDto(order.id, locale);
+  }
+
+  async listOrders(buyerId: string, page = 1, limit = 20, locale: Locale): Promise<{ rows: OrderDto[]; total: number }> {
+    const { rows, total } = await this.orderRepo.findByBuyerId(buyerId, { page, limit });
+    const dtos = await Promise.all(rows.map((o) => this.toDto(o.id, locale)));
+    return { rows: dtos, total };
+  }
+
+  async getOrder(buyerId: string, orderId: string, locale: Locale): Promise<OrderDto> {
+    const order = await this.orderRepo.findById(orderId);
+    if (!order || order.buyerId !== buyerId) throw new AppError('ORDER.NOT_FOUND', 404);
+    return this.toDto(orderId, locale);
+  }
+
+  private async toDto(orderId: string, _locale: Locale): Promise<OrderDto> {
+    const order = await this.orderRepo.findById(orderId);
+    if (!order) throw new AppError('ORDER.NOT_FOUND', 404);
+    const items = await this.orderItemRepo.findByOrderId(orderId);
+    const headline = this.orderEngine.deriveHeadline(items.map((i) => i.itemStatus));
+    if (headline !== order.status) {
+      await this.orderRepo.update(orderId, { status: headline } as never);
+    }
+    return {
+      id: order.id,
+      status: headline,
+      subtotal: order.subtotal,
+      discount: order.discount,
+      deliveryFee: order.deliveryFee,
+      total: order.total,
+      currency: order.currency,
+      items: items.map((i) => ({
+        id: i.id,
+        sellerId: i.sellerId,
+        variantId: i.variantId,
+        productTitle: i.productTitle,
+        qty: i.qty,
+        unitPrice: i.unitPrice,
+        itemStatus: i.itemStatus,
+      })),
+      addressSnapshot: order.addressSnapshot,
+      createdAt: order.createdAt,
+    };
+  }
+
+  /** Release reservations and cancel expired PENDING_PAYMENT orders. */
+  async sweepExpiredReservations(): Promise<number> {
+    const now = new Date().toISOString();
+    const { rows } = await this.orderRepo.findMany(
+      { status: 'PENDING_PAYMENT' } as never,
+      { limit: 100 },
+    );
+    let swept = 0;
+    for (const order of rows) {
+      if (!order.reservationExpiresAt || order.reservationExpiresAt > now) continue;
+      const items = await this.orderItemRepo.findByOrderId(order.id);
+      for (const item of items) {
+        const variant = await this.variantRepo.findById(item.variantId);
+        if (variant) {
+          await this.variantRepo.update(variant.id, {
+            reservedQty: Math.max(0, variant.reservedQty - item.qty),
+          } as never);
+        }
+        await this.orderItemRepo.update(item.id, { itemStatus: 'CANCELLED' } as never);
+      }
+      await this.orderRepo.update(order.id, { status: 'CANCELLED' } as never);
+      swept++;
+    }
+    return swept;
+  }
+}

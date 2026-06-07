@@ -14,6 +14,16 @@ import { MockAuditRepository } from './mock/mock-audit.repository';
 import { MockIdempotencyRepository } from './mock/mock-idempotency.repository';
 import { MockFxRateRepository } from './mock/mock-fx-rate.repository';
 import { SqlStubRepository } from './sql/sql-stub.repository';
+import { MockCategoryRepository } from './mock/mock-category.repository';
+import { MockProductRepository } from './mock/mock-product.repository';
+import { MockVariantRepository } from './mock/mock-variant.repository';
+import { MockCartRepository } from './mock/mock-cart.repository';
+import { MockCartItemRepository } from './mock/mock-cart-item.repository';
+import { MockOrderRepository } from './mock/mock-order.repository';
+import { MockOrderItemRepository } from './mock/mock-order-item.repository';
+import { MockPaymentRepository } from './mock/mock-payment.repository';
+import { MockPromoCodeRepository } from './mock/mock-promo-code.repository';
+import { MockBannerRepository } from './mock/mock-banner.repository';
 
 @Global()
 @Module({
@@ -99,6 +109,86 @@ import { SqlStubRepository } from './sql/sql-stub.repository';
           ? new MockFxRateRepository(store)
           : new SqlStubRepository('fx_rates'),
     },
+    {
+      provide: REPO.CATEGORY,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockCategoryRepository(store)
+          : new SqlStubRepository('categories'),
+    },
+    {
+      provide: REPO.PRODUCT,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockProductRepository(store)
+          : new SqlStubRepository('products'),
+    },
+    {
+      provide: REPO.VARIANT,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockVariantRepository(store)
+          : new SqlStubRepository('variants'),
+    },
+    {
+      provide: REPO.CART,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockCartRepository(store)
+          : new SqlStubRepository('carts'),
+    },
+    {
+      provide: REPO.CART_ITEM,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockCartItemRepository(store)
+          : new SqlStubRepository('cart_items'),
+    },
+    {
+      provide: REPO.ORDER,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockOrderRepository(store)
+          : new SqlStubRepository('orders'),
+    },
+    {
+      provide: REPO.ORDER_ITEM,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockOrderItemRepository(store)
+          : new SqlStubRepository('order_items'),
+    },
+    {
+      provide: REPO.PAYMENT,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockPaymentRepository(store)
+          : new SqlStubRepository('payments'),
+    },
+    {
+      provide: REPO.PROMO_CODE,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockPromoCodeRepository(store)
+          : new SqlStubRepository('promo_codes'),
+    },
+    {
+      provide: REPO.BANNER,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockBannerRepository(store)
+          : new SqlStubRepository('banners'),
+    },
   ],
   exports: [
     MockStore,
@@ -112,6 +202,16 @@ import { SqlStubRepository } from './sql/sql-stub.repository';
     REPO.AUDIT,
     REPO.IDEMPOTENCY,
     REPO.FX_RATE,
+    REPO.CATEGORY,
+    REPO.PRODUCT,
+    REPO.VARIANT,
+    REPO.CART,
+    REPO.CART_ITEM,
+    REPO.ORDER,
+    REPO.ORDER_ITEM,
+    REPO.PAYMENT,
+    REPO.PROMO_CODE,
+    REPO.BANNER,
   ],
 })
 export class DataSourceModule {}

@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "id": "ban_001",
+    "image": "https://placehold.co/800x300",
+    "titleFr": "Promo été",
+    "titleEn": "Summer promo",
+    "linkTarget": "/products",
+    "position": 1,
+    "startAt": null,
+    "endAt": null,
+    "active": true,
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  }
+]
