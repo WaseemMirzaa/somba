@@ -1,0 +1,22 @@
+@import '@somba/ui-web/tokens.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+.tabular { font-feature-settings: "tnum" 1; }
+/* focus ring token (arch §9.4) for all interactive elements that opt in via .focus-ring */
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+/* Scrim overlay background for modals */
+.scrim { background: rgba(22, 32, 28, 0.5); }

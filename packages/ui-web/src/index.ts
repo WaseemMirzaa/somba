@@ -1,17 +1,18 @@
-/**
- * @somba/ui-web — shared web design system
- *
- * Token files:
- *   CSS vars  → import '@somba/ui-web/tokens.css'  (in each app's global CSS entry)
- *   Tailwind  → require('@somba/ui-web/tailwind-preset') in tailwind.config.js
- *
- * No React components exist yet — they are added in P5–P9.
- * This file documents the public surface of the package for TypeScript consumers.
- */
+export { formatUsd, formatCdf } from './lib/format';
+export { Button } from './components/Button';
+export { Spinner } from './components/Spinner';
+export { Input } from './components/Input';
+export { Select } from './components/Select';
+export { Textarea } from './components/Textarea';
+export { StatusChip } from './components/StatusChip';
+export { Modal } from './components/Modal';
+export { ToastProvider, useToast } from './components/Toast';
+export { EmptyState } from './components/EmptyState';
+export { Skeleton, SkeletonText } from './components/Skeleton';
+export { Wordmark } from './components/Wordmark';
+export { CurrencyAmount } from './components/CurrencyAmount';
+export { PriceTag } from './components/PriceTag';
+export { LanguageSwitcher } from './components/LanguageSwitcher';
 
-// Re-export preset path as a string constant so TS consumers can
-// reference it without needing to know the relative path.
-export const TAILWIND_PRESET_PATH = require.resolve('../tailwind-preset.cjs');
-
-// Token CSS path (for vite/webpack `import` aliasing if needed)
-export const TOKENS_CSS_PATH = require.resolve('./tokens.css');
+export const TAILWIND_PRESET_PATH = '@somba/ui-web/tailwind-preset';
+export const TOKENS_CSS_PATH = '@somba/ui-web/tokens.css';

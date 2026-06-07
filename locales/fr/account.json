@@ -3,7 +3,17 @@
     "title": "Mon profil",
     "name": "Nom",
     "email": "E-mail",
-    "phone": "Téléphone"
+    "phone": "Téléphone",
+    "edit": "Modifier",
+    "saved": "Profil mis à jour",
+    "role": "Rôle",
+    "statusLabel": "Statut",
+    "status": {
+      "active": "Actif",
+      "pending_verification": "Non vérifié",
+      "suspended": "Suspendu",
+      "banned": "Banni"
+    }
   },
   "language": {
     "title": "Langue",
@@ -13,6 +23,19 @@
     "title": "Mes adresses",
     "add": "Ajouter une adresse",
     "default": "Adresse par défaut",
-    "empty": "Aucune adresse enregistrée"
+    "empty": "Aucune adresse enregistrée",
+    "recipient": "Destinataire",
+    "phone": "Téléphone",
+    "city": "Ville",
+    "commune": "Commune",
+    "street": "Rue",
+    "landmark": "Point de repère",
+    "geoLat": "Latitude",
+    "geoLong": "Longitude",
+    "setDefault": "Définir par défaut",
+    "edit": "Modifier",
+    "deleteConfirm": "Supprimer cette adresse ?",
+    "saved": "Adresse enregistrée",
+    "deleted": "Adresse supprimée"
   }
 }

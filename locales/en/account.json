@@ -3,7 +3,17 @@
     "title": "My profile",
     "name": "Name",
     "email": "Email",
-    "phone": "Phone"
+    "phone": "Phone",
+    "edit": "Edit",
+    "saved": "Profile updated",
+    "role": "Role",
+    "statusLabel": "Status",
+    "status": {
+      "active": "Active",
+      "pending_verification": "Unverified",
+      "suspended": "Suspended",
+      "banned": "Banned"
+    }
   },
   "language": {
     "title": "Language",
@@ -13,6 +23,19 @@
     "title": "My addresses",
     "add": "Add address",
     "default": "Default address",
-    "empty": "No saved addresses"
+    "empty": "No saved addresses",
+    "recipient": "Recipient",
+    "phone": "Phone",
+    "city": "City",
+    "commune": "Commune",
+    "street": "Street",
+    "landmark": "Landmark",
+    "geoLat": "Latitude",
+    "geoLong": "Longitude",
+    "setDefault": "Set as default",
+    "edit": "Edit",
+    "deleteConfirm": "Delete this address?",
+    "saved": "Address saved",
+    "deleted": "Address deleted"
   }
 }

@@ -5,7 +5,16 @@
     "confirm": "Confirmer",
     "delete": "Supprimer",
     "retry": "Réessayer",
-    "back": "Retour"
+    "back": "Retour",
+    "add": "Ajouter",
+    "edit": "Modifier"
+  },
+  "nav": {
+    "profile": "Profil",
+    "addresses": "Adresses"
+  },
+  "auth": {
+    "logout": "Déconnexion"
   },
   "state": {
     "loading": "Chargement…",
