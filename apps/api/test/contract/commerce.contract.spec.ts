@@ -86,15 +86,17 @@ describeSuite('Commerce contract (P2)', () => {
         .send({ orderId, provider: 'stripe' });
       expect(res.status).toBe(201);
       expect(res.body.data.status).toBe('captured');
-      expect(res.body.data.order.status).toBe('PAID');
+      // P3: payment capture synchronously fans out to fulfilment (PAID → AUTO_PROCESSING → AWAITING_SELLER_CONFIRMATION)
+      expect(res.body.data.order.status).toBe('AWAITING_SELLER_CONFIRMATION');
     });
 
-    it('GET /orders/:id returns paid order', async () => {
+    it('GET /orders/:id returns order in fulfilment after payment', async () => {
       const res = await request(app.getHttpServer())
         .get(`/orders/${orderId}`)
         .set('Authorization', `Bearer ${buyerToken}`);
       expect(res.status).toBe(200);
-      expect(res.body.data.status).toBe('PAID');
+      // P3: post-payment fan-out advances the order headline
+      expect(res.body.data.status).toBe('AWAITING_SELLER_CONFIRMATION');
     });
 
     it('DELETE /cart/:itemId on empty cart is 404', async () => {

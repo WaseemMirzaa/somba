@@ -1,0 +1,168 @@
+---
+slug: somba-p3-fulfilment
+project: somba
+phase: 3
+mode: SCRATCH
+owner: architect
+status: READY_FOR_BUILD     # fix round 1 (2 test-assertion swaps) → then Bundle C
+fix_round: 1
+updated: 2026-06-08
+---
+
+# Review — Phase 3 Fulfilment
+
+## Batch 1-2 verification
+
+**Date:** 2026-06-08
+**Scope verified:** Bundle A [U1, U2] + Bundle B [U3, U4], both merged to
+`feat/somba-build` (HEAD `bdb5742`).
+**Verdict:** DEVIATIONS — single deviation: 2 stale P2 test assertions surfaced
+by the (correct, intended) fulfilment fan-out. No code defect. Fix is a
+junior assertion swap. Bundle C may proceed immediately after the swap.
+
+---
+
+### Order-status ruling (the headline question) — RULED
+
+**`AWAITING_SELLER_CONFIRMATION` is the CORRECT order headline in the
+`POST /payments` response AND in `GET /orders/:id`.** The two surfaces are
+already consistent (both read the same recomputed `order.status` via
+`OrderEngineService.recomputeHeadline()`), so no contract drift exists.
+
+Reasoning:
+- Arch §6 / Δ flow makes the fan-out (`PAID → AUTO_PROCESSING → AWAITING_SELLER_CONFIRMATION`)
+  a **synchronous, in-request** step of payment capture, not a deferred job.
+  P2 deliberately left items stranded at `PAID`/`AUTO_PROCESSING` because the
+  fan-out edge did not exist yet (plan §2.2). P3 U3 supplies that edge and
+  wires it into `payments.service.pay()` exactly as the finalized plan §8 U2/U3
+  prescribed (`this.fulfilment.autoProcess(order.id)` after each capture branch,
+  then re-read for the DTO). The post-fan-out headline is therefore the
+  truthful state at the moment the payment response is returned.
+- Returning `PAID` from `POST /payments` and only revealing
+  `AWAITING_SELLER_CONFIRMATION` on a later `GET` would be the *inconsistent*
+  option — it would make the synchronous response lie about the state that has
+  already been committed in the same transaction. The frontends (P5 customer
+  app, P6 seller portal) consume one `order.status` contract; both endpoints
+  must and do return the same value. We keep them consistent at
+  `AWAITING_SELLER_CONFIRMATION`.
+- The fan-out is intended and must NOT be deferred or unwound. The code is
+  correct; the two P2 tests encode the **pre-fan-out** P2 reality and are now
+  stale.
+
+Consequence: the contract a `PAID` headline is no longer reachable via the
+single-seller happy path the moment payment succeeds — the order moves
+straight to `AWAITING_SELLER_CONFIRMATION`. This is the designed Somba order
+lifecycle. Tests must assert the new headline.
+
+---
+
+### The fix (tier: junior — pure assertion swaps, no code change)
+
+File: `apps/api/test/contract/commerce.contract.spec.ts`
+
+**Edit 1 — line 89** (inside `it('POST /payments captures stripe payment')`):
+```
+BEFORE:  expect(res.body.data.order.status).toBe('PAID');
+AFTER:   expect(res.body.data.order.status).toBe('AWAITING_SELLER_CONFIRMATION');
+```
+
+**Edit 2 — line 97** (inside `it('GET /orders/:id returns paid order')`):
+```
+BEFORE:  expect(res.body.data.status).toBe('PAID');
+AFTER:   expect(res.body.data.status).toBe('AWAITING_SELLER_CONFIRMATION');
+```
+
+No other change. Do NOT rename the `it()` titles (keeps the audit trail; the
+title "returns paid order" still describes a successfully-paid order). Do NOT
+touch any source file. Leave `res.body.data.status` (payment) assertion at
+`'captured'` on line 88 — that is the payment status and is correct.
+
+**Diagnostic note on the GET 404 the PM saw:** when the suite is filtered to
+`-t "paid"`, the upstream `POST /checkout` test is skipped, so `orderId` stays
+undefined and `GET /orders/undefined` 404s — a filtering artifact, not a bug.
+In the full suite both failures are the same `AWAITING_SELLER_CONFIRMATION`
+mismatch (confirmed: `Tests: 2 failed, 45 passed, 47 total`). No GET-route
+defect exists. Both edits above clear both failures.
+
+**No other P2/P3 test or headline-derivation expectation is affected.** The
+multi-seller split test (F6) passes — it asserts group structure, not headline.
+Searched: no other assertion in the repo expects `'PAID'` as a post-payment
+headline.
+
+---
+
+### Plan adherence — per unit
+
+**U1 (engine spine + headline + codes) — PASS.**
+- `TRANSITIONS` table matches plan §8 U1 cell-for-cell (15 from-states), incl.
+  `ON_HOLD → RESCHEDULE → SORTED` re-release edge.
+- `deriveHeadline()` returns `{ status, partial }`; partial rule matches §8
+  (`activeStatuses.size > 1 && status ∈ {OUT_FOR_DELIVERY, DELIVERED,
+  PARTIALLY_REFUNDED}`). `OUT_FOR_DELIVERY` branch correctly excludes
+  CANCELLED/REFUNDED before sizing the active set.
+- `transition()` guard → `STATE.ILLEGAL_TRANSITION` (409); not-found →
+  `ORDER.NOT_FOUND` (404); `failReason` correctly NOT written to the item.
+- `override()` bypass present, audit deferred to controller `@Audit()`. Correct.
+- 3 `FULFILMENT.*` codes + FR/EN locales added; i18n-check green.
+- 9 REPO tokens added.
+
+**U2 (repos + ZONE + P2 writer retrofit) — PASS.**
+- 10 interfaces + 10 mock repos + DI providers + exports; orphaned `REPO.ZONE`
+  now registered.
+- COD two-field stock-commit kept verbatim (reservedQty + stockQty) per §0.1-1.
+- Both P2 writers routed through `transition()` (`PAYMENT_CAPTURED`,
+  `COD_PLACED`, sweep `TTL_EXPIRE`); `orders.service.toDto` reads `head.status`
+  / `head.partial`; `partialDelivery?: boolean` on OrderDto.
+- ZONE refactor: `mockStore.table('zones')` removed; `IZoneRepository.findByCity`
+  used; `MockStore` injection removed; ZONE_UNAVAILABLE hard-fail preserved.
+- `autoProcess` wiring correctly deferred to U3 (FulfilmentModule did not exist
+  in Bundle A) — TODO left, then removed in U3. Acceptable bundle sequencing.
+
+**U3 (fan-out + NotificationService + autoProcess wiring + seller ready/flag) — PASS.**
+- `autoProcess()` implements §2.2 exactly: PAID→COMMIT_INVENTORY→
+  AUTO_PROCESSING, COD already-AUTO_PROCESSING handled by the no-op guard
+  (re-reads, skips if not AUTO_PROCESSING), then NOTIFY_SELLER + per-seller
+  `new_order_item` notify. Terminal set {CANCELLED, REFUNDED} skipped.
+- Wired into both payment branches; TODO(U3) removed (confirmed clean).
+- `flagUnavailable()` restores `stockQty` only (reserved zeroed at payment) per
+  §0.1-1; refund method derived from provider (stripe/airtel/manual).
+- NotificationService is the thin in-app recorder + mock push fire-and-forget
+  per §1.7. Engine-ownership rule observed (OrderEngineService in each module's
+  providers, not global).
+
+**U4 (rider service/controller/POD/COD/earnings) — PASS.**
+- Route ordering verified: 4 static routes (`availability`, `cod/summary`,
+  `earnings`, `tasks`) declared before 5 `tasks/:id/*` param routes — no
+  static-vs-param collision (§0.1-5).
+- POD: OTP `/^\d{4}$/`, empty→`FULFILMENT.INVALID_POD` 422; `@Idempotent()` on
+  pod. COD variance non-blocking, stored for remittance. Seller accrual
+  (gross=qty*unitPrice, commission=0, net=gross, codGated by provider) + rider
+  accrual (`rider_task_fee.usd`, period=isoWeek) per §2.6.
+- `out_for_delivery` event = idempotent no-op (item already OUT_FOR_DELIVERY).
+
+**Engine routing — PASS (hard requirement).** Grep confirms **zero** direct
+`orderItemRepo.update({ itemStatus })` writes anywhere outside
+`order-engine.service.ts`. All 11 transition call sites (seller, payments,
+rider, fulfilment, rider-assignment, orders-sweep) go through `transition()`.
+
+---
+
+### Integration with already-shipped phases (P1/P2)
+
+- P2 commerce contract: cart→checkout→payment chain still works end-to-end;
+  the only delta is the (correct) post-payment headline. No API path/shape
+  change to `POST /payments` or `GET /orders/:id` — only the value of a
+  state field that the design intends to change.
+- P1 RBAC/guards, idempotency interceptor, locale pipeline: untouched and
+  green (i18n-check passes with 46 codes FR+EN).
+
+---
+
+### Next action
+
+1. **Fix round 1 (junior):** apply the 2 assertion swaps above. Run
+   `npm test --workspace apps/api` → expect 47/47 green. Commit:
+   `test(api): update P2 commerce contract headline to post-fan-out AWAITING_SELLER_CONFIRMATION (P3 fix round 1)`.
+2. On green, **proceed to Bundle C** (U5 warehouse + U6 returns/admin/finance
+   per the plan) — no blocker. Bundle C does not depend on this assertion fix
+   beyond a green baseline.
