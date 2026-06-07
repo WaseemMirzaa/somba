@@ -5,9 +5,10 @@ import { DataSourceModule } from './datasource/data-source.module';
 import { IntegrationModule } from './integration/integration.module';
 import { CommonModule } from './common/common.module';
 import { ThrottlerModuleConfig } from './common/throttler.config';
+import { SharedServicesModule } from './shared-services/shared-services.module';
+import { SystemModule } from './domains/system/system.module';
 // imported by U6: AuthModule
 // imported by U7: AccountModule
-// imported by U8: SystemModule, SharedServicesModule
 
 @Module({
   imports: [
@@ -17,6 +18,10 @@ import { ThrottlerModuleConfig } from './common/throttler.config';
     DataSourceModule,
     IntegrationModule,
     CommonModule,
+    // SharedServicesModule (@Global): single owner of AUDIT_RECORDER; also
+    // imported by CommonModule so AuditInterceptor gets the real AuditService.
+    SharedServicesModule,
+    SystemModule,
   ],
 })
 export class AppModule {}
