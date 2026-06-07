@@ -89,6 +89,24 @@ describeSuite('Auth contract', () => {
       expect(res.body.ok).toBe(false);
       expect(res.body.error.code).toBe('AUTH.ACCOUNT_PENDING_VERIFICATION');
     });
+
+    it('login usr_suspended1 (suspended) returns 403 AUTH.ACCOUNT_SUSPENDED', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ identifier: 'suspended@example.cd', password: 'Passw0rd!' });
+      expect(res.status).toBe(403);
+      expect(res.body.ok).toBe(false);
+      expect(res.body.error.code).toBe('AUTH.ACCOUNT_SUSPENDED');
+    });
+
+    it('login usr_banned1 (banned) returns 403 AUTH.ACCOUNT_BANNED', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ identifier: 'banned@example.cd', password: 'Passw0rd!' });
+      expect(res.status).toBe(403);
+      expect(res.body.ok).toBe(false);
+      expect(res.body.error.code).toBe('AUTH.ACCOUNT_BANNED');
+    });
   });
 
   describe('refresh and logout', () => {
