@@ -17,6 +17,7 @@ import { NotificationModule } from './domains/notifications/notification.module'
 import { FulfilmentModule } from './domains/fulfilment/fulfilment.module';
 import { SellerModule } from './domains/seller/seller.module';
 import { RiderModule } from './domains/rider/rider.module';
+import { WarehouseModule } from './domains/warehouse/warehouse.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { RiderModule } from './domains/rider/rider.module';
     FulfilmentModule,
     SellerModule,
     RiderModule,
+    WarehouseModule,
   ],
 })
 export class AppModule {}
