@@ -7,8 +7,8 @@ import { newId } from '../utils/ids';
 
 /**
  * Implements IAuditRecorder — writes an audit_logs row via the audit repository.
- * Bound to the AUDIT_RECORDER token in SharedServicesModule (overriding the
- * CommonModule no-op fallback) so that AuditInterceptor uses the real service.
+ * Bound to the AUDIT_RECORDER token in SharedServicesModule (consumed by
+ * AuditInterceptor via CommonModule's import of SharedServicesModule).
  */
 @Injectable()
 export class AuditService implements IAuditRecorder {

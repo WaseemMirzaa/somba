@@ -18,8 +18,8 @@ import { SystemModule } from './domains/system/system.module';
     DataSourceModule,
     IntegrationModule,
     CommonModule,
-    // SharedServicesModule MUST be after CommonModule so its AUDIT_RECORDER binding
-    // (useExisting: AuditService) overrides the CommonModule no-op fallback.
+    // SharedServicesModule (@Global): single owner of AUDIT_RECORDER; also
+    // imported by CommonModule so AuditInterceptor gets the real AuditService.
     SharedServicesModule,
     SystemModule,
   ],

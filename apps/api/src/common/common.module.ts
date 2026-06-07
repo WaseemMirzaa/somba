@@ -11,13 +11,14 @@ import { MustSetPasswordGuard } from './guards/must-set-password.guard';
 import { ZodValidationPipe } from './pipes/zod-validation.pipe';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter';
 import { RequestContextMiddleware } from './middleware/request-context.middleware';
-import { AUDIT_RECORDER } from './interfaces/audit-recorder';
+import { SharedServicesModule } from '../shared-services/shared-services.module';
 
 @Global()
 @Module({
   imports: [
     // JwtModule registered with empty defaults; sign/verify options supplied per-call in guards/services
     JwtModule.register({}),
+    SharedServicesModule, // provides the real AUDIT_RECORDER (AuditService) consumed by AuditInterceptor
   ],
   providers: [
     // Interceptors
@@ -36,12 +37,6 @@ import { AUDIT_RECORDER } from './interfaces/audit-recorder';
     // Filter
     AllExceptionsFilter,
 
-    // TEMP no-op audit recorder; U8 SharedServicesModule overrides AUDIT_RECORDER with the real AuditService.
-    {
-      provide: AUDIT_RECORDER,
-      useValue: { record: async () => {} },
-    },
-
     // Global ThrottlerGuard — applied to all routes; per-route @Throttle() overrides bucket limits
     {
       provide: APP_GUARD,
@@ -58,7 +53,6 @@ import { AUDIT_RECORDER } from './interfaces/audit-recorder';
     MustSetPasswordGuard,
     ZodValidationPipe,
     AllExceptionsFilter,
-    AUDIT_RECORDER,
   ],
 })
 export class CommonModule implements NestModule {
