@@ -1,17 +1,22 @@
-import type { Locale } from '../enums';
+import { z } from 'zod';
+import { zLocale } from '../enums';
 
-export interface ConfigRes {
-  mode: 'mock' | 'live';
-  profile: string;
-  version: string;
-  supportedLocales: Locale[];
-  currencyDisplay: string[];
-  fxRate: number;
-}
+export const zHealthRes = z.object({
+  status: z.literal('ok'),
+  uptimeSec: z.number().int().nonnegative(),
+  mode: z.string(),
+  timestamp: z.string(),
+});
 
-export interface HealthRes {
-  status: 'ok';
-  uptimeSec: number;
-  mode: string;
-  timestamp: string;
-}
+export type HealthRes = z.infer<typeof zHealthRes>;
+
+export const zConfigRes = z.object({
+  mode: z.enum(['mock', 'live']),
+  profile: z.string(),
+  version: z.string(),
+  supportedLocales: z.array(zLocale),
+  currencyDisplay: z.array(z.string()),
+  fxRate: z.number(),
+});
+
+export type ConfigRes = z.infer<typeof zConfigRes>;
