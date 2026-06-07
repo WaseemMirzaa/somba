@@ -2,7 +2,7 @@
 slug: somba-phase1-foundations
 project: somba
 phase: 1
-unit: U1, U2, U9
+unit: U1, U2, U3, U9
 owner: developer
 status: READY_FOR_REVIEW
 updated: 2026-06-07
@@ -10,6 +10,7 @@ branch: worktree-agent-a658f961a5c02ed6c
 commit: 02a69ae
 u9_branch: worktree-agent-a6c93ddd0b383bc44
 u9_commit: d1008b1
+u3_branch: worktree-agent-a1aeb0c5ea60d6fcc
 ---
 
 # Build note — somba-phase1-foundations
@@ -123,3 +124,67 @@ Every file listed in plan §11 (U9) was created. Token values are copied verbati
 ### Commit
 
 `feat(design): finalize malachite & copper tokens for web (css + tailwind preset) and flutter scaffolds` — commit d1008b1 on branch `worktree-agent-a6c93ddd0b383bc44`.
+
+---
+
+## U3 — Mock-data fixtures + FR/EN locale catalogues + i18n-check script
+
+**Branch:** `worktree-agent-a1aeb0c5ea60d6fcc`
+**Conventional commit:** `feat(data): seed mock-data fixtures and fr/en locale catalogues for phase 1`
+
+### Files created
+
+#### mock-data fixtures (37 files)
+
+| File | Content |
+|---|---|
+| `mock-data/users.json` | 7 seed users (usr_superadmin, usr_buyer1, usr_buyer2, usr_seller1, usr_rider1, usr_warehouse1, usr_subadmin1) with argon2id hash of "Passw0rd!" |
+| `mock-data/refresh_tokens.json` | `[]` |
+| `mock-data/otp_codes.json` | `[]` |
+| `mock-data/seller_profiles.json` | 1 row for usr_seller1 (sp_seller1, approved, boutique-kin slug) |
+| `mock-data/addresses.json` | 1 row for usr_buyer1 (addr_buyer1a, Kinshasa/Gombe, isDefault:true) |
+| `mock-data/sub_admin_permissions.json` | 2 rows for usr_subadmin1 (approve_seller, resolve_dispute) |
+| `mock-data/platform_settings.json` | 10 platform settings rows as specified in §5.6 |
+| `mock-data/audit_logs.json` | `[]` |
+| `mock-data/idempotency_keys.json` | `[]` |
+| `mock-data/fx_rates.json` | 1 row (fx_current, USD/CDF, rate 2750.0000) |
+| `mock-data/{categories,products,variants,carts,cart_items,...}.json` | 27 deferred-table empty fixtures (`[]`) |
+
+#### locales (12 files — 6 FR + 6 EN)
+
+| Namespace | FR keys | EN keys |
+|---|---|---|
+| `common.json` | 13 | 13 |
+| `auth.json` | 11 | 11 |
+| `account.json` | 10 | 10 |
+| `system.json` | 2 | 2 |
+| `errors.json` | 40 | 40 |
+| `enums.json` | 25 | 25 |
+
+#### scripts
+
+| File | Description |
+|---|---|
+| `scripts/i18n-check.mjs` | Node ESM script: flattens FR/EN locale JSON to dot-keys, asserts symmetric parity per namespace, imports `packages/contracts/dist/error-codes.js` and asserts all 40 ErrorCodes covered in errors.json (both locales). Exit 0 = pass, exit 1 = failures printed. |
+
+### Verification
+
+- All 37 `mock-data/*.json` files: `node -e "JSON.parse(...)"` → OK for every file
+- Cross-reference check: all `userId`, `updatedBy`, `setBy` foreign IDs resolve to valid `users.json` entries
+- `node scripts/i18n-check.mjs` output:
+  ```
+  [i18n-check] account: ✓ FR/EN parity OK (10 keys)
+  [i18n-check] auth: ✓ FR/EN parity OK (11 keys)
+  [i18n-check] common: ✓ FR/EN parity OK (13 keys)
+  [i18n-check] enums: ✓ FR/EN parity OK (25 keys)
+  [i18n-check] errors: ✓ FR/EN parity OK (40 keys)
+  [i18n-check] system: ✓ FR/EN parity OK (2 keys)
+  [i18n-check] errors.json (fr): ✓ all 40 ErrorCode(s) covered
+  [i18n-check] errors.json (en): ✓ all 40 ErrorCode(s) covered
+
+  [i18n-check] PASSED — all locale keys match and ErrorCodes covered.
+  ```
+
+### Plan adherence
+
+Every file listed in plan §5 (U3) was created. Fixture field names are camelCase matching plan §5.1. IDs use the exact prefixes from plan §4.5 (id-prefixes.ts). Seed user IDs are exactly the stable human-readable values from §5.2 table. The argon2id hash was generated at default params (`m=65536,t=3,p=4`) from the `argon2` npm package and the identical hash string is used across all 7 users (same password "Passw0rd!" as specified). Locale strings are verbatim from the plan §5.8 tables — no invented strings. The i18n-check.mjs is a Node ESM script that flattens nested JSON to dot-keys (matching the `AUTH.INVALID_CREDENTIALS`-style ErrorCode format) and performs both parity and coverage checks as specified in §5.9.

@@ -1,0 +1,70 @@
+{
+  "AUTH": {
+    "INVALID_CREDENTIALS": "Identifiants invalides",
+    "OTP_EXPIRED": "Le code a expiré",
+    "OTP_INVALID": "Code incorrect",
+    "OTP_THROTTLED": "Trop de tentatives, réessayez plus tard",
+    "OTP_MAX_ATTEMPTS": "Nombre maximal de tentatives atteint",
+    "ACCOUNT_SUSPENDED": "Compte suspendu",
+    "ACCOUNT_BANNED": "Compte banni",
+    "ACCOUNT_PENDING_VERIFICATION": "Compte non vérifié",
+    "EMAIL_TAKEN": "Cet e-mail est déjà utilisé",
+    "PHONE_TAKEN": "Ce numéro est déjà utilisé",
+    "REFRESH_INVALID": "Session expirée, reconnectez-vous",
+    "RESET_TOKEN_INVALID": "Lien de réinitialisation invalide",
+    "MUST_SET_PASSWORD": "Vous devez définir un mot de passe",
+    "WEAK_PASSWORD": "Mot de passe trop faible (min. 8 caractères)"
+  },
+  "VALIDATION": {
+    "FAILED": "Données invalides"
+  },
+  "RBAC": {
+    "FORBIDDEN": "Accès refusé"
+  },
+  "NOT_FOUND": "Introuvable",
+  "CONFLICT": "Conflit",
+  "RATE_LIMITED": "Trop de requêtes",
+  "IDEMPOTENCY": {
+    "KEY_REUSED": "Requête déjà traitée"
+  },
+  "INTERNAL": "Erreur interne",
+  "ACCOUNT": {
+    "ADDRESS_NOT_FOUND": "Adresse introuvable",
+    "MAX_ADDRESSES": "Nombre maximal d'adresses atteint"
+  },
+  "CART": {
+    "PROMO_INVALID": "Code promo invalide",
+    "PROMO_MIN_NOT_MET": "Montant minimum non atteint",
+    "PROMO_EXPIRED": "Code promo expiré",
+    "PROMO_USAGE_EXCEEDED": "Limite d'utilisation atteinte",
+    "PROMO_SCOPE_MISMATCH": "Code non applicable"
+  },
+  "CHECKOUT": {
+    "OUT_OF_STOCK": "Stock insuffisant",
+    "PRICE_CHANGED": "Le prix a changé",
+    "COD_CAP_EXCEEDED": "Paiement à la livraison non disponible pour ce montant"
+  },
+  "PAYMENT": {
+    "DECLINED": "Paiement refusé",
+    "TIMEOUT": "Délai de paiement dépassé"
+  },
+  "ORDER": {
+    "NOT_FOUND": "Commande introuvable",
+    "CANCEL_NOT_ALLOWED": "Annulation impossible"
+  },
+  "STATE": {
+    "ILLEGAL_TRANSITION": "Action non autorisée"
+  },
+  "SELLER": {
+    "NOT_APPROVED": "Vendeur non approuvé"
+  },
+  "RETURN": {
+    "WINDOW_EXPIRED": "Délai de retour dépassé"
+  },
+  "PAYOUT": {
+    "BELOW_MINIMUM": "Montant inférieur au minimum"
+  },
+  "COD": {
+    "ALREADY_RECONCILED": "Déjà réconcilié"
+  }
+}

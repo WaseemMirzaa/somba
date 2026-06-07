@@ -1,0 +1,18 @@
+{
+  "profile": {
+    "title": "My profile",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone"
+  },
+  "language": {
+    "title": "Language",
+    "saved": "Language updated"
+  },
+  "addresses": {
+    "title": "My addresses",
+    "add": "Add address",
+    "default": "Default address",
+    "empty": "No saved addresses"
+  }
+}

@@ -1,0 +1,19 @@
+[
+  {
+    "id": "addr_buyer1a",
+    "userId": "usr_buyer1",
+    "label": "Maison",
+    "recipient": "Aline Mbala",
+    "phone": "+243810000002",
+    "city": "Kinshasa",
+    "commune": "Gombe",
+    "street": "10 Av. Colonel Ebeya",
+    "landmark": "près du marché",
+    "geoLat": -4.3217,
+    "geoLong": 15.3125,
+    "zoneId": null,
+    "isDefault": true,
+    "createdAt": "2026-05-02T09:00:00.000Z",
+    "deletedAt": null
+  }
+]

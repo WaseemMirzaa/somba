@@ -1,0 +1,72 @@
+[
+  {
+    "id": "set_default_commission_rate",
+    "settingKey": "default_commission_rate",
+    "value": { "rate": 10.0 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_delivery_fee_by_zone",
+    "settingKey": "delivery_fee_by_zone",
+    "value": {},
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_cod_max_order_value",
+    "settingKey": "cod_max_order_value",
+    "value": { "usd": 150.0 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_cod_enabled",
+    "settingKey": "cod_enabled",
+    "value": { "enabled": true },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_payout_schedule",
+    "settingKey": "payout_schedule",
+    "value": { "cadence": "weekly", "clearance_hours": 48, "min_payout_usd": 10 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_returns_policy",
+    "settingKey": "returns_policy",
+    "value": { "window_days": 7, "platform_pays_return": true },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_reservation_ttl_minutes",
+    "settingKey": "reservation_ttl_minutes",
+    "value": { "minutes": 30 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_tax",
+    "settingKey": "tax",
+    "value": { "rate": 0.0 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_supported_locales",
+    "settingKey": "supported_locales",
+    "value": ["fr", "en"],
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_currency_display",
+    "settingKey": "currency_display",
+    "value": ["USD", "CDF"],
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  }
+]
