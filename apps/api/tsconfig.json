@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": ["node", "jest"],
+    "paths": {
+      "@somba/contracts": ["../../packages/contracts/dist/index.js"],
+      "@somba/contracts/*": ["../../packages/contracts/dist/*"]
+    }
+  },
+  "include": ["src"]
+}
