@@ -1,0 +1,18 @@
+export const REPO = {
+  USER: Symbol('USER_REPO'),
+  REFRESH_TOKEN: Symbol('REFRESH_TOKEN_REPO'),
+  OTP: Symbol('OTP_REPO'),
+  SELLER_PROFILE: Symbol('SELLER_PROFILE_REPO'),
+  ADDRESS: Symbol('ADDRESS_REPO'),
+  SUB_ADMIN_PERM: Symbol('SUB_ADMIN_PERM_REPO'),
+  PLATFORM_SETTING: Symbol('PLATFORM_SETTING_REPO'),
+  AUDIT: Symbol('AUDIT_REPO'),
+  IDEMPOTENCY: Symbol('IDEMPOTENCY_REPO'),
+  FX_RATE: Symbol('FX_RATE_REPO'),
+} as const;
+
+export const INTEGRATION = {
+  SMS: Symbol('SMS_PROVIDER'),
+  EMAIL: Symbol('EMAIL_PROVIDER'),
+  PUSH: Symbol('PUSH_PROVIDER'),
+} as const;
