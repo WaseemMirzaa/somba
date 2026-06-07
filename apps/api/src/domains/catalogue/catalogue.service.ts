@@ -87,6 +87,9 @@ export class CatalogueService {
         id: v.id,
         optionValues: v.optionValues,
         price: v.price,
+        // NOTE: exposes AVAILABLE inventory (stockQty - reservedQty) under the
+        // `stockQty` DTO field for storefront use. Rename to `available` deferred
+        // to the catalogue-DTO freeze (P5) — see Fix plan round 1, F9.
         stockQty: v.stockQty - v.reservedQty,
         sku: v.sku,
       })),
