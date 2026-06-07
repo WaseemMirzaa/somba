@@ -32,4 +32,5 @@ export interface OrderDto {
   createdAt: string;
   paymentProvider?: string;
   paymentStatus?: string;
+  partialDelivery?: boolean;
 }

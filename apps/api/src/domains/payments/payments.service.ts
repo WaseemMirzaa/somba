@@ -45,6 +45,7 @@ export class PaymentsService {
 
       const items = await this.orderItemRepo.findByOrderId(order.id);
       for (const item of items) {
+        // Keep the variant stock decrement verbatim (reservedQty AND stockQty)
         const variant = await this.variantRepo.findById(item.variantId);
         if (variant) {
           await this.variantRepo.update(variant.id, {
@@ -52,17 +53,19 @@ export class PaymentsService {
             stockQty: variant.stockQty - item.qty,
           } as never);
         }
-        await this.orderItemRepo.update(item.id, { itemStatus: 'PAID' } as never);
+        // Route through guarded transition() — engine recomputes headline per item
+        await this.orderEngine.transition(item.id, 'PAYMENT_CAPTURED', { actorId: buyerId });
       }
-      const statuses = items.map((i) => 'PAID');
-      const headline = this.orderEngine.deriveHeadline(statuses);
+      // Persist paymentId + clear reservation; headline is owned by transition()
       await this.orderRepo.update(order.id, {
-        status: headline,
         paymentId: payment.id,
         reservationExpiresAt: null,
       } as never);
 
-      return this.toDto(payment, headline);
+      // Re-read order status (set by transition's recomputeHeadline)
+      const fresh = await this.orderRepo.findById(order.id);
+      // TODO(U3): call this.fulfilment.autoProcess(order.id) here after FulfilmentModule is wired
+      return this.toDto(payment, fresh!.status);
     }
 
     if (dto.provider === 'cod') {
@@ -82,6 +85,7 @@ export class PaymentsService {
 
       const items = await this.orderItemRepo.findByOrderId(order.id);
       for (const item of items) {
+        // Keep the COD variant stock-commit verbatim (P2 fix — COD commits stock at payment-time)
         const variant = await this.variantRepo.findById(item.variantId);
         if (variant) {
           await this.variantRepo.update(variant.id, {
@@ -89,16 +93,19 @@ export class PaymentsService {
             stockQty: variant.stockQty - item.qty,
           } as never);
         }
-        await this.orderItemRepo.update(item.id, { itemStatus: 'AUTO_PROCESSING' } as never);
+        // Route through guarded transition() — engine recomputes headline per item
+        await this.orderEngine.transition(item.id, 'COD_PLACED', { actorId: buyerId });
       }
-      const headline = this.orderEngine.deriveHeadline(items.map(() => 'AUTO_PROCESSING'));
+      // Persist paymentId + clear reservation; headline is owned by transition()
       await this.orderRepo.update(order.id, {
-        status: headline,
         paymentId: payment.id,
         reservationExpiresAt: null,
       } as never);
 
-      return this.toDto(payment, headline);
+      // Re-read order status (set by transition's recomputeHeadline)
+      const fresh = await this.orderRepo.findById(order.id);
+      // TODO(U3): call this.fulfilment.autoProcess(order.id) here after FulfilmentModule is wired
+      return this.toDto(payment, fresh!.status);
     }
 
     throw new AppError('PAYMENT.DECLINED', 402);

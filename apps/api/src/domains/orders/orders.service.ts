@@ -11,11 +11,11 @@ import type { IAddressRepository } from '../../datasource/interfaces/address.rep
 import type { IPlatformSettingRepository } from '../../datasource/interfaces/platform-setting.repository.interface';
 import type { IPromoCodeRepository } from '../../datasource/interfaces/promo-code.repository.interface';
 import type { IPromoRedemptionRepository } from '../../datasource/interfaces/promo-redemption.repository.interface';
+import type { IZoneRepository } from '../../datasource/interfaces/zone.repository.interface';
 import { CartService } from '../cart/cart.service';
 import { OrderEngineService } from '../../engine/order-engine.service';
 import { AppError } from '../../utils/errors';
 import { resolveZoneId } from '../../utils/zone';
-import { MockStore } from '../../datasource/mock/mock-store';
 
 function pickTitle(p: Product, locale: Locale): string {
   return locale === 'en' ? p.titleEn ?? p.titleFr ?? '' : p.titleFr ?? p.titleEn ?? '';
@@ -34,9 +34,9 @@ export class OrdersService {
     @Inject(REPO.PLATFORM_SETTING) private readonly settingsRepo: IPlatformSettingRepository,
     @Inject(REPO.PROMO_CODE) private readonly promoRepo: IPromoCodeRepository,
     @Inject(REPO.PROMO_REDEMPTION) private readonly promoRedemptionRepo: IPromoRedemptionRepository,
+    @Inject(REPO.ZONE) private readonly zoneRepo: IZoneRepository,
     private readonly cartService: CartService,
     private readonly orderEngine: OrderEngineService,
-    private readonly mockStore: MockStore,
   ) {}
 
   private async getDeliveryFee(zoneId: string | null): Promise<number> {
@@ -69,12 +69,9 @@ export class OrdersService {
       throw new AppError('ACCOUNT.ADDRESS_NOT_FOUND', 404);
     }
 
-    const zones = Array.from(this.mockStore.table('zones').values()) as {
-      id: string;
-      city: string;
-      name: string;
-    }[];
-    const zoneId = address.zoneId ?? resolveZoneId(address.city, address.commune, zones);
+    // ZONE-repo refactor (U2): replace mockStore.table('zones') shortcut with IZoneRepository
+    const zoneRows = await this.zoneRepo.findByCity(address.city);
+    const zoneId = address.zoneId ?? resolveZoneId(address.city, address.commune, zoneRows);
     if (!zoneId) throw new AppError('CHECKOUT.ZONE_UNAVAILABLE', 422);
     const deliveryFee = await this.getDeliveryFee(zoneId);
     const total = Math.round((cartDto.subtotal - cartDto.discount + deliveryFee) * 100) / 100;
@@ -179,13 +176,14 @@ export class OrdersService {
     const order = await this.orderRepo.findById(orderId);
     if (!order) throw new AppError('ORDER.NOT_FOUND', 404);
     const items = await this.orderItemRepo.findByOrderId(orderId);
-    const headline = this.orderEngine.deriveHeadline(items.map((i) => i.itemStatus));
-    if (headline !== order.status) {
-      await this.orderRepo.update(orderId, { status: headline } as never);
+    // deriveHeadline now returns { status, partial }
+    const head = this.orderEngine.deriveHeadline(items.map((i) => i.itemStatus));
+    if (head.status !== order.status) {
+      await this.orderRepo.update(orderId, { status: head.status } as never);
     }
     return {
       id: order.id,
-      status: headline,
+      status: head.status,
       subtotal: order.subtotal,
       discount: order.discount,
       deliveryFee: order.deliveryFee,
@@ -202,6 +200,7 @@ export class OrdersService {
       })),
       addressSnapshot: order.addressSnapshot,
       createdAt: order.createdAt,
+      partialDelivery: head.partial,
     };
   }
 
@@ -217,15 +216,17 @@ export class OrdersService {
       if (!order.reservationExpiresAt || order.reservationExpiresAt > now) continue;
       const items = await this.orderItemRepo.findByOrderId(order.id);
       for (const item of items) {
+        // Keep reservedQty restore verbatim
         const variant = await this.variantRepo.findById(item.variantId);
         if (variant) {
           await this.variantRepo.update(variant.id, {
             reservedQty: Math.max(0, variant.reservedQty - item.qty),
           } as never);
         }
-        await this.orderItemRepo.update(item.id, { itemStatus: 'CANCELLED' } as never);
+        // Route through guarded transition(); engine recomputes headline (all-cancelled → CANCELLED)
+        await this.orderEngine.transition(item.id, 'TTL_EXPIRE', { actorId: null });
       }
-      await this.orderRepo.update(order.id, { status: 'CANCELLED' } as never);
+      // No manual orderRepo.update({ status: 'CANCELLED' }) — transition() recomputes headline
       swept++;
     }
     return swept;
