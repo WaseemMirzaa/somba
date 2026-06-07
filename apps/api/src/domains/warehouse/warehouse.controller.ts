@@ -5,13 +5,16 @@ import {
   zSortReq,
   zCreateBatchReq,
   zReassignReq,
+  zDispositionReq,
   type ReceiveReq,
   type SortReq,
   type CreateBatchReq,
   type ReassignReq,
+  type DispositionReq,
   type PublicUser,
 } from '@somba/contracts';
 import { WarehouseService } from './warehouse.service';
+import { ReturnService } from '../fulfilment/return.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Capabilities } from '../../common/decorators/capabilities.decorator';
 import { Audit } from '../../common/decorators/audit.decorator';
@@ -23,7 +26,10 @@ import { z } from 'zod';
 @SkipThrottle({ auth: true, otp: true })
 @Controller()
 export class WarehouseController {
-  constructor(private readonly warehouseService: WarehouseService) {}
+  constructor(
+    private readonly warehouseService: WarehouseService,
+    private readonly returnService: ReturnService,
+  ) {}
 
   // ── STATIC routes FIRST (before any :id param routes) ──────────────────────
 
@@ -102,5 +108,31 @@ export class WarehouseController {
     @ZParam(z.object({ id: z.string().min(1) })) params: { id: string },
   ) {
     return this.warehouseService.reschedule(user.id, params.id);
+  }
+
+  // ── Returns (warehouse) — static collection before :id ─────────────────────
+
+  @Get('warehouse/returns')
+  @Roles('warehouse')
+  listReturns(
+    @ZQuery(z.object({
+      page: z.coerce.number().int().positive().optional(),
+      limit: z.coerce.number().int().positive().optional(),
+    }))
+    query: { page?: number; limit?: number },
+  ) {
+    return this.returnService.warehouseListReturns(query);
+  }
+
+  @Post('warehouse/returns/:id/disposition')
+  @HttpCode(HttpStatus.OK)
+  @Capabilities('warehouse_ops')
+  @Audit('return_intake', 'return')
+  warehouseDisposition(
+    @CurrentUser() user: PublicUser,
+    @ZParam(z.object({ id: z.string().min(1) })) params: { id: string },
+    @ZBody(zDispositionReq) body: DispositionReq,
+  ) {
+    return this.returnService.warehouseDisposition(user.id, params.id, body);
   }
 }
