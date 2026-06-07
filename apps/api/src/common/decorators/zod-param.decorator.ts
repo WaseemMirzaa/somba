@@ -19,9 +19,12 @@ function zodParamFactory(paramType: ZodParamType) {
       const req = ctx.switchToHttp().getRequest();
       const value =
         paramType === 'body' ? req.body : paramType === 'query' ? req.query : req.params;
-      // Attach schema + paramType to the request so the global ZodValidationPipe can pick it up.
-      // Because we use createParamDecorator we validate inline here for simplicity
-      // (the global pipe validates params that carry metadata; this approach validates at extraction).
+      // Validate inline using the schema captured in the closure.
+      // NOTE: we pass null (not schema) as the createParamDecorator data argument below,
+      // because NestJS detects any object with a .transform() method as a pipe
+      // (zod schemas have .transform()) — passing schema as data would cause it to be
+      // treated as a pipe, transforming the value to a ZodEffects object instead of
+      // returning the parsed data. null avoids this; schema is accessed via closure.
       const result = schema.safeParse(value);
       if (!result.success) {
         const fields: Record<string, string> = {};
@@ -33,7 +36,7 @@ function zodParamFactory(paramType: ZodParamType) {
         throw new AppError('VALIDATION.FAILED', 422, fields);
       }
       return result.data;
-    })(schema);
+    })(null);
 }
 
 /** Validates `req.body` against the given Zod schema. */
