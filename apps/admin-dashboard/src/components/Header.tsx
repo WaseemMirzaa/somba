@@ -4,12 +4,14 @@ import { Button } from '@somba/ui-web';
 import { useSessionStore } from '../stores/session';
 import { useLocaleStore } from '../stores/locale';
 import { useLogout } from '../api/hooks/auth';
+import { useConfig } from '../api/hooks/admin';
 
 export function Header() {
   const { t, i18n } = useTranslation();
   const { user } = useSessionStore();
   const { setLocale } = useLocaleStore();
   const logout = useLogout();
+  const { data: config } = useConfig();
 
   const toggleLocale = () => {
     const next = i18n.language === 'fr' ? 'en' : 'fr';
@@ -21,9 +23,22 @@ export function Header() {
     <header className="border-b border-border bg-bg-subtle">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
         <div className="flex items-center gap-6">
-          <Link to="/" className="text-xl font-semibold text-text">
-            Somba&amp;Teka
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to="/" className="text-xl font-semibold text-text">
+              Somba&amp;Teka
+            </Link>
+            {config && (
+              <span
+                className={`rounded px-2 py-0.5 text-xs font-medium ${
+                  config.mode === 'live'
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-yellow-100 text-yellow-800'
+                }`}
+              >
+                {config.mode === 'live' ? t('admin:live') : t('admin:mock')}
+              </span>
+            )}
+          </div>
           <nav className="flex flex-wrap gap-4">
             <Link to="/" className="text-sm text-text-secondary hover:text-text">
               {t('admin:payouts')}
@@ -48,6 +63,18 @@ export function Header() {
             </Link>
             <Link to="/users" className="text-sm text-text-secondary hover:text-text">
               {t('admin:user_management')}
+            </Link>
+            <Link to="/orders" className="text-sm text-text-secondary hover:text-text">
+              {t('admin:orders')}
+            </Link>
+            <Link to="/disputes" className="text-sm text-text-secondary hover:text-text">
+              {t('admin:disputes')}
+            </Link>
+            <Link to="/reviews" className="text-sm text-text-secondary hover:text-text">
+              {t('admin:reviews')}
+            </Link>
+            <Link to="/audit" className="text-sm text-text-secondary hover:text-text">
+              {t('admin:audit_log')}
             </Link>
           </nav>
         </div>

@@ -11,6 +11,10 @@ import { SellerApprovalScreen } from '../features/admin/SellerApprovalScreen';
 import { PlatformSettingsScreen } from '../features/admin/PlatformSettingsScreen';
 import { PromosScreen } from '../features/admin/PromosScreen';
 import { UsersScreen } from '../features/admin/UsersScreen';
+import { OrdersScreen } from '../features/admin/OrdersScreen';
+import { DisputesScreen } from '../features/admin/DisputesScreen';
+import { AuditLogScreen } from '../features/admin/AuditLogScreen';
+import { ReviewsScreen } from '../features/admin/ReviewsScreen';
 
 export const router = createBrowserRouter([
   {
@@ -34,6 +38,10 @@ export const router = createBrowserRouter([
           { path: '/settings', element: <PlatformSettingsScreen /> },
           { path: '/promos', element: <PromosScreen /> },
           { path: '/users', element: <UsersScreen /> },
+          { path: '/orders', element: <OrdersScreen /> },
+          { path: '/disputes', element: <DisputesScreen /> },
+          { path: '/audit', element: <AuditLogScreen /> },
+          { path: '/reviews', element: <ReviewsScreen /> },
         ],
       },
     ],

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@somba/ui-web';
 import { Card } from '../../components/Card';
-import { useAdminUsers, useSuspendUser, useUnsuspendUser } from '../../api/hooks/admin';
+import { useAdminUsers, useSuspendUser, useUnsuspendUser, useBanUser } from '../../api/hooks/admin';
 import { formatDate } from '../../lib/format';
 import type { PublicUser, Role, UserStatus } from '@somba/contracts';
 
@@ -35,6 +35,7 @@ export function UsersScreen() {
   const { data, isLoading } = useAdminUsers(roleFilter, statusFilter, page);
   const suspendMut = useSuspendUser();
   const unsuspendMut = useUnsuspendUser();
+  const banMut = useBanUser();
 
   const handleSuspend = (id: string) => {
     const reason = prompt(t('admin:suspend_reason'));
@@ -45,6 +46,12 @@ export function UsersScreen() {
 
   const handleUnsuspend = (id: string) => {
     unsuspendMut.mutate(id);
+  };
+
+  const handleBan = (id: string) => {
+    if (window.confirm(t('admin:confirm_ban'))) {
+      banMut.mutate(id);
+    }
   };
 
   if (isLoading) {
@@ -149,6 +156,16 @@ export function UsersScreen() {
                     loading={unsuspendMut.isPending}
                   >
                     {t('admin:unsuspend')}
+                  </Button>
+                )}
+                {user.status !== 'banned' && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleBan(user.id)}
+                    loading={banMut.isPending}
+                  >
+                    {t('admin:ban')}
                   </Button>
                 )}
               </div>

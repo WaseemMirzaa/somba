@@ -344,3 +344,128 @@ export function useUnsuspendUser() {
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }); },
   });
 }
+
+export function useBanUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/admin/users/${id}/ban`, { method: 'POST' }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }); },
+  });
+}
+
+// ── Order override ───────────────────────────────────────────────────────────
+
+export function useOverrideOrder() {
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      data,
+    }: {
+      orderId: string;
+      data: { orderItemId: string; toStatus: string; reason: string };
+    }) => apiFetch(`/admin/orders/${orderId}/override`, { method: 'POST', body: data }),
+  });
+}
+
+// ── Disputes ─────────────────────────────────────────────────────────────────
+
+export interface DisputeDto {
+  id: string;
+  orderId: string;
+  type: string;
+  status: 'open' | 'resolved' | 'closed';
+  buyerId: string;
+  sellerId: string;
+  resolution: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function useAdminDisputes(page?: number) {
+  const params = new URLSearchParams();
+  if (page) params.set('page', page.toString());
+  const query = params.toString() ? `?${params.toString()}` : '';
+  return useQuery({
+    queryKey: ['admin', 'disputes', page],
+    queryFn: () => apiFetch<{ rows: DisputeDto[]; total: number }>(`/admin/disputes${query}`),
+  });
+}
+
+export function useResolveDispute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, resolution }: { id: string; resolution: string }) =>
+      apiFetch(`/admin/disputes/${id}/resolve`, { method: 'POST', body: { resolution } }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['admin', 'disputes'] }); },
+  });
+}
+
+// ── Audit log ────────────────────────────────────────────────────────────────
+
+export interface AuditLogEntryDto {
+  id: string;
+  actor: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export function useAuditLog(page?: number, limit = 50) {
+  const params = new URLSearchParams();
+  if (page) params.set('page', page.toString());
+  params.set('limit', limit.toString());
+  const query = `?${params.toString()}`;
+  return useQuery({
+    queryKey: ['admin', 'audit-log', page, limit],
+    queryFn: () => apiFetch<{ rows: AuditLogEntryDto[]; total: number }>(`/admin/audit-log${query}`),
+  });
+}
+
+// ── Reviews ──────────────────────────────────────────────────────────────────
+
+export interface ReviewDto {
+  id: string;
+  productId: string;
+  productName: string;
+  buyerId: string;
+  buyerName: string;
+  rating: number;
+  body: string;
+  hidden: boolean;
+  createdAt: string;
+}
+
+export function useAdminReviews(page?: number) {
+  const params = new URLSearchParams();
+  if (page) params.set('page', page.toString());
+  const query = params.toString() ? `?${params.toString()}` : '';
+  return useQuery({
+    queryKey: ['admin', 'reviews', page],
+    queryFn: () => apiFetch<{ rows: ReviewDto[]; total: number }>(`/admin/reviews${query}`),
+  });
+}
+
+export function useHideReview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/admin/reviews/${id}/hide`, { method: 'POST' }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] }); },
+  });
+}
+
+// ── Config ───────────────────────────────────────────────────────────────────
+
+export interface ConfigDto {
+  mode: 'mock' | 'live';
+  version?: string;
+}
+
+export function useConfig() {
+  return useQuery({
+    queryKey: ['config'],
+    queryFn: () => apiFetch<ConfigDto>('/config', { auth: false }),
+    staleTime: 60_000,
+  });
+}

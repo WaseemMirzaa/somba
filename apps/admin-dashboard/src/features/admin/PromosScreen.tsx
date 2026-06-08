@@ -6,11 +6,14 @@ import {
   usePromos,
   useTogglePromo,
   useDeletePromo,
+  useCreatePromo,
   useAdminCategories,
   useDeleteCategory,
+  useCreateCategory,
   useAdminBanners,
   useToggleBanner,
   useDeleteBanner,
+  useCreateBanner,
   type PromoCodeDto,
   type BannerDto,
 } from '../../api/hooks/admin';
@@ -19,18 +22,413 @@ import { formatDate } from '../../lib/format';
 
 type Tab = 'promos' | 'categories' | 'banners';
 
-// ── Promos tab ───────────────────────────────────────────────────────────────
+// ── Create Promo Modal ────────────────────────────────────────────────────────
+
+function CreatePromoModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation(['admin', 'common']);
+  const createMut = useCreatePromo();
+
+  const [code, setCode] = useState('');
+  const [labelEn, setLabelEn] = useState('');
+  const [labelFr, setLabelFr] = useState('');
+  const [type, setType] = useState<'percent' | 'fixed'>('percent');
+  const [value, setValue] = useState('');
+  const [minOrder, setMinOrder] = useState('');
+  const [usageLimit, setUsageLimit] = useState('');
+  const [perUserLimit, setPerUserLimit] = useState('');
+  const [scope, setScope] = useState('all');
+  const [startAt, setStartAt] = useState('');
+  const [endAt, setEndAt] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    createMut.mutate(
+      {
+        code,
+        labelEn,
+        labelFr,
+        type,
+        value: Number(value),
+        minOrder: minOrder ? Number(minOrder) : null,
+        usageLimit: usageLimit ? Number(usageLimit) : null,
+        perUserLimit: perUserLimit ? Number(perUserLimit) : null,
+        scope,
+        startAt: startAt || null,
+        endAt: endAt || null,
+        active: true,
+      },
+      { onSuccess: onClose },
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-lg space-y-4 rounded-xl bg-surface p-6 shadow-xl">
+        <h2 className="text-lg font-semibold text-text">{t('admin:create_promo')}</h2>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:code')}</label>
+              <input
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 font-mono text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:scope')}</label>
+              <input
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:label_en')}</label>
+              <input
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={labelEn}
+                onChange={(e) => setLabelEn(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:label_fr')}</label>
+              <input
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={labelFr}
+                onChange={(e) => setLabelFr(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:type')}</label>
+              <select
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={type}
+                onChange={(e) => setType(e.target.value as 'percent' | 'fixed')}
+              >
+                <option value="percent">%</option>
+                <option value="fixed">Fixed</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:value')}</label>
+              <input
+                type="number"
+                min="0"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:min_order')}</label>
+              <input
+                type="number"
+                min="0"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={minOrder}
+                onChange={(e) => setMinOrder(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:usage_limit')}</label>
+              <input
+                type="number"
+                min="0"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={usageLimit}
+                onChange={(e) => setUsageLimit(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:per_user_limit')}</label>
+              <input
+                type="number"
+                min="0"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={perUserLimit}
+                onChange={(e) => setPerUserLimit(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:start_at')}</label>
+              <input
+                type="datetime-local"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={startAt}
+                onChange={(e) => setStartAt(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:end_at')}</label>
+              <input
+                type="datetime-local"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={endAt}
+                onChange={(e) => setEndAt(e.target.value)}
+              />
+            </div>
+          </div>
+          {createMut.isError && (
+            <p className="text-sm text-red-600">
+              {(createMut.error as Error)?.message ?? t('admin:error')}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {t('admin:cancel')}
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={createMut.isPending}>
+              {t('admin:create')}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── Create Category Modal ─────────────────────────────────────────────────────
+
+function CreateCategoryModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation(['admin', 'common']);
+  const createMut = useCreateCategory();
+  const { data: categories } = useAdminCategories();
+
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [parentId, setParentId] = useState('');
+  const [icon, setIcon] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    createMut.mutate(
+      {
+        name,
+        slug,
+        ...(parentId ? { parentId } : {}),
+        ...(icon ? { icon } : {}),
+      },
+      { onSuccess: onClose },
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-md space-y-4 rounded-xl bg-surface p-6 shadow-xl">
+        <h2 className="text-lg font-semibold text-text">{t('admin:create_category')}</h2>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="space-y-1">
+            <label className="block text-sm font-medium text-text">{t('admin:name')}</label>
+            <input
+              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (!slug) {
+                  setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'));
+                }
+              }}
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-sm font-medium text-text">{t('admin:slug')}</label>
+            <input
+              className="w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-sm font-medium text-text">{t('admin:parent')}</label>
+            <select
+              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+              value={parentId}
+              onChange={(e) => setParentId(e.target.value)}
+            >
+              <option value="">{t('admin:none')}</option>
+              {(categories ?? []).map((cat: CategoryDto) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="block text-sm font-medium text-text">{t('admin:icon')}</label>
+            <input
+              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+              value={icon}
+              onChange={(e) => setIcon(e.target.value)}
+              placeholder="🛍️"
+            />
+          </div>
+          {createMut.isError && (
+            <p className="text-sm text-red-600">
+              {(createMut.error as Error)?.message ?? t('admin:error')}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {t('admin:cancel')}
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={createMut.isPending}>
+              {t('admin:create')}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── Create Banner Modal ───────────────────────────────────────────────────────
+
+function CreateBannerModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation(['admin', 'common']);
+  const createMut = useCreateBanner();
+
+  const [image, setImage] = useState('');
+  const [titleEn, setTitleEn] = useState('');
+  const [titleFr, setTitleFr] = useState('');
+  const [linkTarget, setLinkTarget] = useState('');
+  const [position, setPosition] = useState('1');
+  const [startAt, setStartAt] = useState('');
+  const [endAt, setEndAt] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    createMut.mutate(
+      {
+        image,
+        titleEn: titleEn || null,
+        titleFr: titleFr || null,
+        linkTarget: linkTarget || null,
+        position: Number(position),
+        startAt: startAt || null,
+        endAt: endAt || null,
+        active: true,
+      },
+      { onSuccess: onClose },
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-md space-y-4 rounded-xl bg-surface p-6 shadow-xl">
+        <h2 className="text-lg font-semibold text-text">{t('admin:create_banner')}</h2>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="space-y-1">
+            <label className="block text-sm font-medium text-text">{t('admin:image_url')}</label>
+            <input
+              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+              value={image}
+              onChange={(e) => setImage(e.target.value)}
+              placeholder="https://…"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:title_en')}</label>
+              <input
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={titleEn}
+                onChange={(e) => setTitleEn(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:title_fr')}</label>
+              <input
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={titleFr}
+                onChange={(e) => setTitleFr(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:link_target')}</label>
+              <input
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={linkTarget}
+                onChange={(e) => setLinkTarget(e.target.value)}
+                placeholder="/products/…"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:position')}</label>
+              <input
+                type="number"
+                min="1"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={position}
+                onChange={(e) => setPosition(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:start_at')}</label>
+              <input
+                type="datetime-local"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={startAt}
+                onChange={(e) => setStartAt(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text">{t('admin:end_at')}</label>
+              <input
+                type="datetime-local"
+                className="w-full rounded border border-border bg-bg px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-brand"
+                value={endAt}
+                onChange={(e) => setEndAt(e.target.value)}
+              />
+            </div>
+          </div>
+          {createMut.isError && (
+            <p className="text-sm text-red-600">
+              {(createMut.error as Error)?.message ?? t('admin:error')}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {t('admin:cancel')}
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={createMut.isPending}>
+              {t('admin:create')}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── Promos tab ────────────────────────────────────────────────────────────────
 
 function PromosTab() {
   const { t } = useTranslation(['admin', 'common']);
   const { data, isLoading } = usePromos();
   const toggleMut = useTogglePromo();
   const deleteMut = useDeletePromo();
+  const [showCreate, setShowCreate] = useState(false);
 
   if (isLoading) return <div className="text-text-secondary">{t('common:loading')}</div>;
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>
+          {t('admin:create_promo')}
+        </Button>
+      </div>
+
       <div className="space-y-3">
         {data?.rows.map((promo: PromoCodeDto) => (
           <Card key={promo.id}>
@@ -55,8 +453,7 @@ function PromosTab() {
                 </p>
                 {(promo.startAt || promo.endAt) && (
                   <p className="text-xs text-text-secondary">
-                    {promo.startAt ? formatDate(promo.startAt) : '—'}{' '}
-                    →{' '}
+                    {promo.startAt ? formatDate(promo.startAt) : '—'}{' '}→{' '}
                     {promo.endAt ? formatDate(promo.endAt) : '—'}
                   </p>
                 )}
@@ -90,21 +487,30 @@ function PromosTab() {
       {data?.rows.length === 0 && (
         <div className="text-center text-text-secondary">{t('admin:no_promos')}</div>
       )}
+
+      {showCreate && <CreatePromoModal onClose={() => setShowCreate(false)} />}
     </div>
   );
 }
 
-// ── Categories tab ───────────────────────────────────────────────────────────
+// ── Categories tab ────────────────────────────────────────────────────────────
 
 function CategoriesTab() {
   const { t } = useTranslation(['admin', 'common']);
   const { data, isLoading } = useAdminCategories();
   const deleteMut = useDeleteCategory();
+  const [showCreate, setShowCreate] = useState(false);
 
   if (isLoading) return <div className="text-text-secondary">{t('common:loading')}</div>;
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>
+          {t('admin:create_category')}
+        </Button>
+      </div>
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(data ?? []).map((cat: CategoryDto) => (
           <Card key={cat.id}>
@@ -140,22 +546,31 @@ function CategoriesTab() {
       {(data ?? []).length === 0 && (
         <div className="text-center text-text-secondary">{t('admin:no_categories')}</div>
       )}
+
+      {showCreate && <CreateCategoryModal onClose={() => setShowCreate(false)} />}
     </div>
   );
 }
 
-// ── Banners tab ──────────────────────────────────────────────────────────────
+// ── Banners tab ───────────────────────────────────────────────────────────────
 
 function BannersTab() {
   const { t } = useTranslation(['admin', 'common']);
   const { data, isLoading } = useAdminBanners();
   const toggleMut = useToggleBanner();
   const deleteMut = useDeleteBanner();
+  const [showCreate, setShowCreate] = useState(false);
 
   if (isLoading) return <div className="text-text-secondary">{t('common:loading')}</div>;
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>
+          {t('admin:create_banner')}
+        </Button>
+      </div>
+
       <div className="space-y-3">
         {(data ?? []).map((banner: BannerDto) => (
           <Card key={banner.id}>
@@ -186,8 +601,7 @@ function BannersTab() {
                 )}
                 {(banner.startAt || banner.endAt) && (
                   <p className="text-xs text-text-secondary">
-                    {banner.startAt ? formatDate(banner.startAt) : '—'}{' '}
-                    →{' '}
+                    {banner.startAt ? formatDate(banner.startAt) : '—'}{' '}→{' '}
                     {banner.endAt ? formatDate(banner.endAt) : '—'}
                   </p>
                 )}
@@ -221,11 +635,13 @@ function BannersTab() {
       {(data ?? []).length === 0 && (
         <div className="text-center text-text-secondary">{t('admin:no_banners')}</div>
       )}
+
+      {showCreate && <CreateBannerModal onClose={() => setShowCreate(false)} />}
     </div>
   );
 }
 
-// ── Main screen ──────────────────────────────────────────────────────────────
+// ── Main screen ───────────────────────────────────────────────────────────────
 
 export function PromosScreen() {
   const { t } = useTranslation(['admin']);
