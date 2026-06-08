@@ -14,5 +14,6 @@ export interface Dispute {
 
 export interface IDisputeRepository extends IBaseRepository<Dispute> {
   findByBuyer(buyerId: string): Promise<Dispute[]>;
+  findBySeller(sellerId: string): Promise<Dispute[]>;
   findByOrderAndBuyer(orderId: string, buyerId: string): Promise<Dispute[]>;
 }

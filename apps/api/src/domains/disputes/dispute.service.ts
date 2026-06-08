@@ -86,4 +86,36 @@ export class DisputeService {
     if (!d || d.buyerId !== buyerId) throw new AppError('NOT_FOUND', 404);
     return this.toDto(d);
   }
+
+  // ── Seller-facing ─────────────────────────────────────────────────────
+
+  async listForSeller(sellerId: string, query: { status?: string; page?: string; limit?: string }) {
+    const { page, limit } = parsePaging(query);
+    let all = await this.disputeRepo.findBySeller(sellerId);
+    if (query.status) all = all.filter((d) => d.status === query.status);
+    const total = all.length;
+    const start = (page - 1) * limit;
+    const rows = all.slice(start, start + limit).map((d) => this.toDto(d));
+    return { rows, total };
+  }
+
+  async respond(sellerId: string, disputeId: string, message: string): Promise<DisputeDto> {
+    const d = await this.disputeRepo.findById(disputeId);
+    if (!d || d.sellerId !== sellerId) throw new AppError('NOT_FOUND', 404);
+    if (d.status === 'resolved') throw new AppError('CONFLICT', 409);
+
+    const updated = await this.disputeRepo.update(d.id, {
+      messages: [...d.messages, { author: sellerId, body: message, at: new Date().toISOString() }],
+      status: 'responded',
+    } as never);
+
+    await this.notificationService.notify(
+      d.buyerId,
+      'dispute_responded',
+      { disputeId: d.id, orderId: d.orderId },
+      'in_app',
+    );
+
+    return this.toDto(updated);
+  }
 }

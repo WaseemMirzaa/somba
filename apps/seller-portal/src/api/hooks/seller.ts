@@ -101,10 +101,12 @@ export interface StorefrontUpdateBody {
   published?: boolean;
 }
 
-export function useSellerOrders(page = 1, limit = 20) {
+export function useSellerOrders(page = 1, limit = 20, status?: string) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
   return useQuery({
-    queryKey: ['seller', 'orders', page, limit],
-    queryFn: () => apiFetch<SellerOrdersDto>(`/seller/orders?page=${page}&limit=${limit}`),
+    queryKey: ['seller', 'orders', page, limit, status],
+    queryFn: () => apiFetch<SellerOrdersDto>(`/seller/orders?${params.toString()}`),
   });
 }
 
@@ -194,6 +196,84 @@ export function useDeleteProduct() {
     mutationFn: (id: string) => apiFetch(`/seller/products/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['seller', 'products'] });
+    },
+  });
+}
+
+// ── Earnings ─────────────────────────────────────────────────────────────
+
+export interface SellerEarningItem {
+  id: string;
+  sellerId: string;
+  orderItemId: string;
+  gross: number;
+  commission: number;
+  net: number;
+  status: 'pending' | 'cleared' | 'paid';
+  codGated: boolean;
+  clearedAt: string | null;
+  payoutId: string | null;
+  createdAt: string;
+}
+
+interface SellerEarningsDto {
+  rows: SellerEarningItem[];
+  total: number;
+}
+
+export function useSellerEarnings(status?: string, page = 1, limit = 20) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
+  return useQuery({
+    queryKey: ['seller', 'earnings', status, page, limit],
+    queryFn: () => apiFetch<SellerEarningsDto>(`/seller/earnings?${params.toString()}`),
+  });
+}
+
+// ── Disputes ─────────────────────────────────────────────────────────────
+
+export interface DisputeMessage {
+  author: string;
+  body: string;
+  at: string;
+}
+
+export interface SellerDisputeItem {
+  id: string;
+  orderId: string;
+  orderItemId: string | null;
+  buyerId: string;
+  sellerId: string;
+  status: 'open' | 'responded' | 'resolved';
+  messages: DisputeMessage[];
+  resolution: string | null;
+  createdAt: string;
+}
+
+interface SellerDisputesDto {
+  rows: SellerDisputeItem[];
+  total: number;
+}
+
+export function useSellerDisputes(status?: string, page = 1, limit = 20) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
+  return useQuery({
+    queryKey: ['seller', 'disputes', status, page, limit],
+    queryFn: () => apiFetch<SellerDisputesDto>(`/seller/disputes?${params.toString()}`),
+  });
+}
+
+export function useRespondToDispute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, message }: { id: string; message: string }) =>
+      apiFetch<SellerDisputeItem>(`/seller/disputes/${id}/respond`, {
+        method: 'POST',
+        body: { message },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['seller', 'disputes'] });
     },
   });
 }

@@ -38,6 +38,8 @@ export function Header() {
         <Link to="/orders" className="hover:underline">{t('common:nav.orders')}</Link>
         <Link to="/products" className="hover:underline">{t('common:nav.products')}</Link>
         <Link to="/storefront" className="hover:underline">{t('common:nav.storefront')}</Link>
+        <Link to="/earnings" className="hover:underline">{t('common:nav.earnings')}</Link>
+        <Link to="/disputes" className="hover:underline">{t('common:nav.disputes')}</Link>
         <Link to="/payouts" className="hover:underline">{t('common:nav.payouts')}</Link>
         <Link to="/profile" className="hover:underline">{t('common:nav.profile')}</Link>
         <LanguageSwitcher value={locale} onChange={onLocale} labels={{ fr: 'FR', en: 'EN' }} />

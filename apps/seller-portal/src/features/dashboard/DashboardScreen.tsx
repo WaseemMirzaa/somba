@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useSellerAnalytics } from '../../api/hooks/seller';
 import { useState } from 'react';
+import { OnboardingBanner } from '../../components/OnboardingBanner';
 
 export function DashboardScreen() {
   const { t } = useTranslation(['common', 'seller']);
@@ -29,6 +30,7 @@ export function DashboardScreen() {
 
   return (
     <div className="space-y-6">
+      <OnboardingBanner />
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-text">{t('seller:dashboard')}</h1>
         <select

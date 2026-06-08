@@ -6,7 +6,13 @@ import { Link } from 'react-router-dom';
 export function OrdersScreen() {
   const { t } = useTranslation(['common', 'seller']);
   const [page, setPage] = useState(1);
-  const { data: orders, isLoading, error } = useSellerOrders(page, 20);
+  const [statusFilter, setStatusFilter] = useState('');
+  const { data: orders, isLoading, error } = useSellerOrders(page, 20, statusFilter || undefined);
+
+  const handleStatusChange = (val: string) => {
+    setStatusFilter(val);
+    setPage(1);
+  };
 
   if (isLoading) {
     return (
@@ -27,7 +33,21 @@ export function OrdersScreen() {
   if (!orders || orders.rows.length === 0) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold text-text">{t('seller:orders')}</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold text-text">{t('seller:orders')}</h1>
+          <select
+            value={statusFilter}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            className="rounded-lg border border-border bg-bg-surface px-3 py-2 text-sm text-text"
+          >
+            <option value="">{t('seller:orders_filter_all')}</option>
+            <option value="AWAITING_SELLER_CONFIRMATION">AWAITING_SELLER_CONFIRMATION</option>
+            <option value="READY_FOR_PICKUP">READY_FOR_PICKUP</option>
+            <option value="PICKED_UP">PICKED_UP</option>
+            <option value="DELIVERED">DELIVERED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+        </div>
         <div className="rounded-lg border border-border bg-bg-surface p-8 text-center">
           <p className="text-text-secondary">{t('seller:no_orders')}</p>
         </div>
@@ -42,7 +62,21 @@ export function OrdersScreen() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold text-text">{t('seller:orders')}</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold text-text">{t('seller:orders')}</h1>
+        <select
+          value={statusFilter}
+          onChange={(e) => handleStatusChange(e.target.value)}
+          className="rounded-lg border border-border bg-bg-surface px-3 py-2 text-sm text-text"
+        >
+          <option value="">{t('seller:orders_filter_all')}</option>
+          <option value="AWAITING_SELLER_CONFIRMATION">AWAITING_SELLER_CONFIRMATION</option>
+          <option value="READY_FOR_PICKUP">READY_FOR_PICKUP</option>
+          <option value="PICKED_UP">PICKED_UP</option>
+          <option value="DELIVERED">DELIVERED</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+      </div>
 
       <div className="rounded-lg border border-border bg-bg-surface">
         <div className="overflow-x-auto">

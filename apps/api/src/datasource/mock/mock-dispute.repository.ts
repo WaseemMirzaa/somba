@@ -13,6 +13,11 @@ export class MockDisputeRepository extends MockBaseRepository<Dispute> implement
     return Array.from(this.map.values()).filter((r) => r['buyerId'] === buyerId) as unknown as Dispute[];
   }
 
+  async findBySeller(sellerId: string): Promise<Dispute[]> {
+    await this.tick();
+    return Array.from(this.map.values()).filter((r) => r['sellerId'] === sellerId) as unknown as Dispute[];
+  }
+
   async findByOrderAndBuyer(orderId: string, buyerId: string): Promise<Dispute[]> {
     await this.tick();
     return Array.from(this.map.values()).filter(

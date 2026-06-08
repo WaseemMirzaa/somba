@@ -15,6 +15,8 @@ import { OrderDetailScreen } from '../features/orders/OrderDetailScreen';
 import { PayoutsScreen } from '../features/payouts/PayoutsScreen';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { StorefrontScreen } from '../features/storefront/StorefrontScreen';
+import { EarningsScreen } from '../features/earnings/EarningsScreen';
+import { DisputesScreen } from '../features/disputes/DisputesScreen';
 
 export const router = createBrowserRouter([
   {
@@ -40,6 +42,8 @@ export const router = createBrowserRouter([
           { path: '/payouts', element: <PayoutsScreen /> },
           { path: '/products', element: <ProductsScreen /> },
           { path: '/storefront', element: <StorefrontScreen /> },
+          { path: '/earnings', element: <EarningsScreen /> },
+          { path: '/disputes', element: <DisputesScreen /> },
           { path: '/profile', element: <ProfileScreen /> },
           { path: '/addresses', element: <AddressBookScreen /> },
         ],
