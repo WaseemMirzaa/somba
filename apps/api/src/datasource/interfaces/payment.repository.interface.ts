@@ -13,6 +13,7 @@ export interface Payment {
   codCollectedAt: string | null;
   codReconciledAt: string | null;
   codRemittanceId: string | null;
+  codAmountCollected: number | null;
   createdAt: string;
 }
 
