@@ -1,0 +1,148 @@
+{
+  "app": { "title": "Somba&Teka — Warehouse" },
+  "nav": {
+    "inbound": "Inbound",
+    "batches": "Batches & dispatch",
+    "returns": "Returns",
+    "cod": "COD remittances",
+    "aged": "Aged parcels",
+    "dashboard": "Dashboard"
+  },
+  "inbound": {
+    "title": "Inbound",
+    "empty": "No parcels to receive",
+    "colItem": "Item",
+    "colOrder": "Order",
+    "colQty": "Qty",
+    "colSeller": "Seller",
+    "colStatus": "Status",
+    "colArrived": "Arrived",
+    "colActions": "Actions",
+    "receiveOk": "Receive",
+    "exception": "Exception",
+    "sort": "Sort",
+    "receivedOk": "Parcel received",
+    "sorted": "Parcel sorted"
+  },
+  "exception": {
+    "title": "Report an exception",
+    "reasonLabel": "Reason",
+    "reason": {
+      "damaged": "Damaged",
+      "missing": "Missing",
+      "mismatch": "Mismatch"
+    },
+    "notesLabel": "Notes (optional)",
+    "submit": "Put on hold",
+    "done": "Exception logged, parcel on hold"
+  },
+  "batches": {
+    "title": "Batches & dispatch",
+    "empty": "No batches created this session",
+    "create": "Create batch",
+    "colId": "Batch",
+    "colZone": "Zone",
+    "colRider": "Rider",
+    "colStatus": "Status",
+    "colActions": "Actions",
+    "noRider": "Unassigned",
+    "dispatch": "Dispatch",
+    "reassign": "Reassign",
+    "dispatched": "Batch dispatched — {{count}} item(s)",
+    "form": {
+      "title": "Create batch",
+      "zoneLabel": "Delivery zone",
+      "directionLabel": "Direction (optional)",
+      "submit": "Create",
+      "created": "Batch created"
+    }
+  },
+  "reassign": {
+    "title": "Reassign rider",
+    "riderLabel": "Rider ID",
+    "submit": "Reassign",
+    "done": "Rider reassigned"
+  },
+  "returns": {
+    "title": "Returns",
+    "empty": "No returns to process",
+    "colItem": "Item",
+    "colReason": "Reason",
+    "colStatus": "Status",
+    "colWindow": "Window ends",
+    "colActions": "Actions",
+    "disposition": "Disposition",
+    "reason": {
+      "defective": "Defective",
+      "wrong_item": "Wrong item",
+      "not_as_described": "Not as described",
+      "other": "Other"
+    }
+  },
+  "disposition": {
+    "title": "Return disposition",
+    "conditionLabel": "Condition OK",
+    "decisionLabel": "Decision",
+    "option": {
+      "re_dispatch": "Re-dispatch",
+      "return_to_seller": "Return to seller",
+      "dispose": "Dispose"
+    },
+    "submit": "Confirm",
+    "done": "Disposition saved"
+  },
+  "cod": {
+    "title": "COD remittances",
+    "empty": "No remittances",
+    "create": "New remittance",
+    "colRider": "Rider",
+    "colShift": "Shift date",
+    "colExpected": "Expected",
+    "colReceived": "Received",
+    "colVariance": "Variance",
+    "colStatus": "Status",
+    "colActions": "Actions",
+    "reconcile": "Reconcile",
+    "filter": {
+      "all": "All",
+      "pending": "Pending",
+      "reconciled": "Reconciled",
+      "disputed": "Disputed"
+    },
+    "status": {
+      "pending": "Pending",
+      "reconciled": "Reconciled",
+      "disputed": "Disputed"
+    },
+    "form": {
+      "title": "New remittance",
+      "riderLabel": "Rider ID",
+      "shiftLabel": "Shift date",
+      "submit": "Create",
+      "created": "Remittance created"
+    },
+    "reconcileForm": {
+      "title": "Reconcile remittance",
+      "expectedLabel": "Expected amount",
+      "receivedLabel": "Received amount",
+      "notesLabel": "Notes (optional)",
+      "submit": "Reconcile",
+      "done": "Remittance reconciled"
+    }
+  },
+  "aged": {
+    "title": "Aged parcels",
+    "empty": "No long-waiting parcels",
+    "subtitle": "Parcels at the warehouse for more than 24h",
+    "badge": { "warning": "≥ 24h", "critical": "≥ 48h" }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "inboundCount": "To receive",
+    "sortedCount": "Sorted",
+    "dispatchedToday": "Dispatched today",
+    "openBatches": "Open batches",
+    "pendingReturns": "Pending returns",
+    "pendingCod": "Pending COD"
+  }
+}

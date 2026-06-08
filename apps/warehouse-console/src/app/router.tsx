@@ -2,9 +2,13 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { RequireAuth, RequireGuest } from './guards';
 import { LoginScreen } from '../features/auth/LoginScreen';
-import { DashboardScreen } from '../features/warehouse/DashboardScreen';
-import { InboundScreen } from '../features/warehouse/InboundScreen';
-import { DispatchScreen } from '../features/warehouse/DispatchScreen';
+import { FirstPasswordScreen } from '../features/auth/FirstPasswordScreen';
+import { InboundScreen } from '../features/inbound/InboundScreen';
+import { BatchesScreen } from '../features/batches/BatchesScreen';
+import { ReturnsScreen } from '../features/returns/ReturnsScreen';
+import { CodScreen } from '../features/cod/CodScreen';
+import { AgedScreen } from '../features/aged/AgedScreen';
+import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 
 export const router = createBrowserRouter([
   {
@@ -16,26 +20,19 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      { path: '/first-password', element: <FirstPasswordScreen /> },
       {
         element: <AppShell />,
         children: [
-          { path: '/', element: <DashboardScreen /> },
-          { path: '/inbound', element: <InboundScreen /> },
-          { path: '/dispatch', element: <DispatchScreen /> },
+          { path: '/', element: <InboundScreen /> },
+          { path: '/batches', element: <BatchesScreen /> },
+          { path: '/returns', element: <ReturnsScreen /> },
+          { path: '/cod', element: <CodScreen /> },
+          { path: '/aged', element: <AgedScreen /> },
+          { path: '/dashboard', element: <DashboardScreen /> },
         ],
       },
     ],
-  },
-  {
-    path: '/wrong-role',
-    element: (
-      <div className="flex h-full items-center justify-center bg-bg">
-        <div className="w-full max-w-md rounded-lg bg-surface p-8 text-center shadow-md">
-          <h1 className="font-display text-2xl font-semibold">Access Denied</h1>
-          <p className="mt-4 text-ink-secondary">This console is for warehouse staff only.</p>
-        </div>
-      </div>
-    ),
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);

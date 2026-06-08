@@ -7,7 +7,7 @@ import { apiFetch } from '../api/client';
 import { useToast } from '@somba/ui-web';
 
 export function Header() {
-  const { t } = useTranslation(['common', 'auth']);
+  const { t } = useTranslation(['common', 'auth', 'warehouse']);
   const { locale, setLocale } = useLocaleStore();
   const { user, clear } = useSessionStore();
   const { toast } = useToast();
@@ -34,9 +34,12 @@ export function Header() {
     <header className="flex h-14 items-center justify-between bg-primary px-4 text-on-primary">
       <Wordmark onDark />
       <nav className="flex items-center gap-4 text-sm">
-        <Link to="/" className="hover:underline">{t('common:nav.dashboard')}</Link>
-        <Link to="/inbound" className="hover:underline">{t('common:nav.inbound')}</Link>
-        <Link to="/dispatch" className="hover:underline">{t('common:nav.dispatch')}</Link>
+        <Link to="/" className="hover:underline">{t('warehouse:nav.inbound')}</Link>
+        <Link to="/batches" className="hover:underline">{t('warehouse:nav.batches')}</Link>
+        <Link to="/returns" className="hover:underline">{t('warehouse:nav.returns')}</Link>
+        <Link to="/cod" className="hover:underline">{t('warehouse:nav.cod')}</Link>
+        <Link to="/aged" className="hover:underline">{t('warehouse:nav.aged')}</Link>
+        <Link to="/dashboard" className="hover:underline">{t('warehouse:nav.dashboard')}</Link>
         <LanguageSwitcher value={locale} onChange={onLocale} labels={{ fr: 'FR', en: 'EN' }} />
         <button type="button" onClick={() => void logout()} className="hover:underline">
           {t('common:auth.logout')}

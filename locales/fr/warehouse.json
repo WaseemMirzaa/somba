@@ -1,0 +1,148 @@
+{
+  "app": { "title": "Somba&Teka — Entrepôt" },
+  "nav": {
+    "inbound": "Réception",
+    "batches": "Lots & expédition",
+    "returns": "Retours",
+    "cod": "Encaissements COD",
+    "aged": "Colis en attente",
+    "dashboard": "Tableau de bord"
+  },
+  "inbound": {
+    "title": "Réception",
+    "empty": "Aucun colis à réceptionner",
+    "colItem": "Article",
+    "colOrder": "Commande",
+    "colQty": "Qté",
+    "colSeller": "Vendeur",
+    "colStatus": "Statut",
+    "colArrived": "Arrivé",
+    "colActions": "Actions",
+    "receiveOk": "Réceptionner",
+    "exception": "Exception",
+    "sort": "Trier",
+    "receivedOk": "Colis réceptionné",
+    "sorted": "Colis trié"
+  },
+  "exception": {
+    "title": "Signaler une exception",
+    "reasonLabel": "Motif",
+    "reason": {
+      "damaged": "Endommagé",
+      "missing": "Manquant",
+      "mismatch": "Non conforme"
+    },
+    "notesLabel": "Notes (facultatif)",
+    "submit": "Mettre en attente",
+    "done": "Exception enregistrée, colis en attente"
+  },
+  "batches": {
+    "title": "Lots & expédition",
+    "empty": "Aucun lot créé pour cette session",
+    "create": "Créer un lot",
+    "colId": "Lot",
+    "colZone": "Zone",
+    "colRider": "Livreur",
+    "colStatus": "Statut",
+    "colActions": "Actions",
+    "noRider": "Non assigné",
+    "dispatch": "Expédier",
+    "reassign": "Réassigner",
+    "dispatched": "Lot expédié — {{count}} article(s)",
+    "form": {
+      "title": "Créer un lot",
+      "zoneLabel": "Zone de livraison",
+      "directionLabel": "Direction (facultatif)",
+      "submit": "Créer",
+      "created": "Lot créé"
+    }
+  },
+  "reassign": {
+    "title": "Réassigner le livreur",
+    "riderLabel": "Identifiant du livreur",
+    "submit": "Réassigner",
+    "done": "Livreur réassigné"
+  },
+  "returns": {
+    "title": "Retours",
+    "empty": "Aucun retour à traiter",
+    "colItem": "Article",
+    "colReason": "Motif",
+    "colStatus": "Statut",
+    "colWindow": "Fin de fenêtre",
+    "colActions": "Actions",
+    "disposition": "Décision",
+    "reason": {
+      "defective": "Défectueux",
+      "wrong_item": "Mauvais article",
+      "not_as_described": "Non conforme à la description",
+      "other": "Autre"
+    }
+  },
+  "disposition": {
+    "title": "Décision sur le retour",
+    "conditionLabel": "État conforme",
+    "decisionLabel": "Décision",
+    "option": {
+      "re_dispatch": "Réexpédier",
+      "return_to_seller": "Retour vendeur",
+      "dispose": "Détruire"
+    },
+    "submit": "Valider",
+    "done": "Décision enregistrée"
+  },
+  "cod": {
+    "title": "Encaissements COD",
+    "empty": "Aucun encaissement",
+    "create": "Nouvel encaissement",
+    "colRider": "Livreur",
+    "colShift": "Date de service",
+    "colExpected": "Attendu",
+    "colReceived": "Reçu",
+    "colVariance": "Écart",
+    "colStatus": "Statut",
+    "colActions": "Actions",
+    "reconcile": "Réconcilier",
+    "filter": {
+      "all": "Tous",
+      "pending": "En attente",
+      "reconciled": "Réconcilié",
+      "disputed": "Litige"
+    },
+    "status": {
+      "pending": "En attente",
+      "reconciled": "Réconcilié",
+      "disputed": "Litige"
+    },
+    "form": {
+      "title": "Nouvel encaissement",
+      "riderLabel": "Identifiant du livreur",
+      "shiftLabel": "Date de service",
+      "submit": "Créer",
+      "created": "Encaissement créé"
+    },
+    "reconcileForm": {
+      "title": "Réconcilier l'encaissement",
+      "expectedLabel": "Montant attendu",
+      "receivedLabel": "Montant reçu",
+      "notesLabel": "Notes (facultatif)",
+      "submit": "Réconcilier",
+      "done": "Encaissement réconcilié"
+    }
+  },
+  "aged": {
+    "title": "Colis en attente",
+    "empty": "Aucun colis en attente prolongée",
+    "subtitle": "Colis à l'entrepôt depuis plus de 24 h",
+    "badge": { "warning": "≥ 24 h", "critical": "≥ 48 h" }
+  },
+  "dashboard": {
+    "title": "Tableau de bord",
+    "inboundCount": "À réceptionner",
+    "sortedCount": "Triés",
+    "dispatchedToday": "Expédiés aujourd'hui",
+    "openBatches": "Lots ouverts",
+    "pendingReturns": "Retours en attente",
+    "pendingCod": "COD en attente"
+  }
+}
