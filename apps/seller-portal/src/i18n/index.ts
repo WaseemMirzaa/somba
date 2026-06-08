@@ -13,7 +13,7 @@ void i18n
     lng: initialLng,
     fallbackLng: 'fr',
     supportedLngs: ['fr', 'en'],
-    ns: ['common', 'auth', 'account', 'errors', 'enums', 'system'],
+    ns: ['common', 'auth', 'account', 'seller', 'errors', 'enums', 'system'],
     defaultNS: 'common',
     backend: {
       loadPath: `${API_BASE}/i18n/{{lng}}/{{ns}}`,

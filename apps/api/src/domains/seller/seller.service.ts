@@ -6,10 +6,28 @@ import type { IPaymentRepository } from '../../datasource/interfaces/payment.rep
 import type { IRefundRepository } from '../../datasource/interfaces/refund.repository.interface';
 import type { IOrderRepository } from '../../datasource/interfaces/order.repository.interface';
 import type { IDeliveryTaskRepository } from '../../datasource/interfaces/delivery-task.repository.interface';
+import type { IProductRepository } from '../../datasource/interfaces/product.repository.interface';
+import type { Locale } from '@somba/contracts';
 import { OrderEngineService } from '../../engine/order-engine.service';
 import { RiderAssignmentService } from '../fulfilment/rider-assignment.service';
 import { NotificationService } from '../notifications/notification.service';
 import { AppError } from '../../utils/errors';
+
+interface SellerOrderItemDto {
+  id: string;
+  orderId: string;
+  productTitle: string;
+  variantTitle: string;
+  qty: number;
+  unitPrice: number;
+  status: string;
+  createdAt: string;
+}
+
+interface SellerOrdersDto {
+  rows: SellerOrderItemDto[];
+  total: number;
+}
 
 @Injectable()
 export class SellerService {
@@ -20,6 +38,7 @@ export class SellerService {
     @Inject(REPO.REFUND) private readonly refundRepo: IRefundRepository,
     @Inject(REPO.ORDER) private readonly orderRepo: IOrderRepository,
     @Inject(REPO.DELIVERY_TASK) private readonly taskRepo: IDeliveryTaskRepository,
+    @Inject(REPO.PRODUCT) private readonly productRepo: IProductRepository,
     private readonly orderEngine: OrderEngineService,
     private readonly riderAssignment: RiderAssignmentService,
     private readonly notificationService: NotificationService,
@@ -126,6 +145,48 @@ export class SellerService {
     );
 
     return (await this.orderItemRepo.findById(orderItemId))!;
+  }
+
+  async listOrders(
+    sellerId: string,
+    page: number,
+    limit: number,
+    locale: Locale,
+  ): Promise<SellerOrdersDto> {
+    const offset = (page - 1) * limit;
+    const allItems = await this.orderItemRepo.findAll();
+    const sellerItems = allItems.filter((i) => i.sellerId === sellerId);
+    const total = sellerItems.length;
+
+    const rows = await Promise.all(
+      sellerItems
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(offset, offset + limit)
+        .map(async (item) => {
+          const variant = await this.variantRepo.findById(item.variantId);
+          const product = variant
+            ? await this.productRepo.findById(variant.productId)
+            : null;
+
+          const productTitle =
+            locale === 'en'
+              ? product?.titleEn ?? product?.titleFr ?? 'Unknown'
+              : product?.titleFr ?? product?.titleEn ?? 'Unknown';
+
+          return {
+            id: item.id,
+            orderId: item.orderId,
+            productTitle,
+            variantTitle: variant?.name ?? '',
+            qty: item.qty,
+            unitPrice: item.unitPrice,
+            status: item.status,
+            createdAt: item.createdAt,
+          };
+        }),
+    );
+
+    return { rows, total };
   }
 
   private async getBuyerId(orderId: string): Promise<string> {

@@ -34,8 +34,10 @@ export function Header() {
     <header className="flex h-14 items-center justify-between bg-primary px-4 text-on-primary">
       <Wordmark onDark />
       <nav className="flex items-center gap-4 text-sm">
-        <Link to="/" className="hover:underline">{t('common:nav.profile')}</Link>
-        <Link to="/addresses" className="hover:underline">{t('common:nav.addresses')}</Link>
+        <Link to="/" className="hover:underline">{t('common:nav.dashboard')}</Link>
+        <Link to="/orders" className="hover:underline">{t('common:nav.orders')}</Link>
+        <Link to="/payouts" className="hover:underline">{t('common:nav.payouts')}</Link>
+        <Link to="/profile" className="hover:underline">{t('common:nav.profile')}</Link>
         <LanguageSwitcher value={locale} onChange={onLocale} labels={{ fr: 'FR', en: 'EN' }} />
         <button type="button" onClick={() => void logout()} className="hover:underline">
           {t('common:auth.logout')}

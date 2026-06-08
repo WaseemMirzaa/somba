@@ -10,6 +10,9 @@
     "edit": "Edit"
   },
   "nav": {
+    "dashboard": "Dashboard",
+    "orders": "Orders",
+    "payouts": "Payouts",
     "profile": "Profile",
     "addresses": "Addresses"
   },
@@ -28,5 +31,10 @@
   "lang": {
     "fr": "French",
     "en": "English"
-  }
+  },
+  "loading": "Loading…",
+  "error_loading": "Failed to load data",
+  "previous": "Previous",
+  "next": "Next",
+  "page_of": "Page {{current}} of {{total}}"
 }

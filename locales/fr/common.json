@@ -10,6 +10,9 @@
     "edit": "Modifier"
   },
   "nav": {
+    "dashboard": "Tableau de bord",
+    "orders": "Commandes",
+    "payouts": "Paiements",
     "profile": "Profil",
     "addresses": "Adresses"
   },
@@ -28,5 +31,13 @@
   "lang": {
     "fr": "Français",
     "en": "Anglais"
-  }
+  },
+  "loading": "Chargement…",
+  "error_loading": "Échec du chargement des données",
+  "previous": "Précédent",
+  "next": "Suivant",
+  "page_of": "Page {{current}} sur {{total}}",
+  "cancel": "Annuler",
+  "confirm": "Confirmer",
+  "back": "Retour"
 }

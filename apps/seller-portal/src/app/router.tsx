@@ -9,6 +9,10 @@ import { ResetScreen } from '../features/auth/ResetScreen';
 import { FirstPasswordScreen } from '../features/auth/FirstPasswordScreen';
 import { ProfileScreen } from '../features/account/ProfileScreen';
 import { AddressBookScreen } from '../features/account/AddressBookScreen';
+import { DashboardScreen } from '../features/dashboard/DashboardScreen';
+import { OrdersScreen } from '../features/orders/OrdersScreen';
+import { OrderDetailScreen } from '../features/orders/OrderDetailScreen';
+import { PayoutsScreen } from '../features/payouts/PayoutsScreen';
 
 export const router = createBrowserRouter([
   {
@@ -28,7 +32,11 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { path: '/', element: <ProfileScreen /> },
+          { path: '/', element: <DashboardScreen /> },
+          { path: '/orders', element: <OrdersScreen /> },
+          { path: '/orders/:id', element: <OrderDetailScreen /> },
+          { path: '/payouts', element: <PayoutsScreen /> },
+          { path: '/profile', element: <ProfileScreen /> },
           { path: '/addresses', element: <AddressBookScreen /> },
         ],
       },
