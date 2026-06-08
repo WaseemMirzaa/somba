@@ -9,6 +9,7 @@ export interface SellerEarning {
   net: number;
   status: string;
   codGated: boolean;
+  codOrigin: boolean;
   clearedAt: string | null;
   payoutId: string | null;
   createdAt: string;

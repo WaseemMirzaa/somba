@@ -37,6 +37,11 @@ import { MockSellerEarningRepository } from './mock/mock-seller-earning.reposito
 import { MockNotificationRepository } from './mock/mock-notification.repository';
 import { MockCommissionRepository } from './mock/mock-commission.repository';
 import { MockPayoutRepository } from './mock/mock-payout.repository';
+import { MockReviewRepository } from './mock/mock-review.repository';
+import { MockWishlistRepository } from './mock/mock-wishlist.repository';
+import { MockStoreFollowRepository } from './mock/mock-store-follow.repository';
+import { MockDisputeRepository } from './mock/mock-dispute.repository';
+import { MockRecentlyViewedRepository } from './mock/mock-recently-viewed.repository';
 
 @Global()
 @Module({
@@ -308,6 +313,46 @@ import { MockPayoutRepository } from './mock/mock-payout.repository';
           ? new MockPayoutRepository(store)
           : new SqlStubRepository('payouts'),
     },
+    {
+      provide: REPO.REVIEW,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockReviewRepository(store)
+          : new SqlStubRepository('reviews'),
+    },
+    {
+      provide: REPO.WISHLIST,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockWishlistRepository(store)
+          : new SqlStubRepository('wishlists'),
+    },
+    {
+      provide: REPO.STORE_FOLLOW,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockStoreFollowRepository(store)
+          : new SqlStubRepository('store_follows'),
+    },
+    {
+      provide: REPO.DISPUTE,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockDisputeRepository(store)
+          : new SqlStubRepository('disputes'),
+    },
+    {
+      provide: REPO.RECENTLY_VIEWED,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockRecentlyViewedRepository(store)
+          : new SqlStubRepository('recently_viewed'),
+    },
   ],
   exports: [
     MockStore,
@@ -346,6 +391,11 @@ import { MockPayoutRepository } from './mock/mock-payout.repository';
     // P4 finance repos
     REPO.COMMISSION,
     REPO.PAYOUT,
+    REPO.REVIEW,
+    REPO.WISHLIST,
+    REPO.STORE_FOLLOW,
+    REPO.DISPUTE,
+    REPO.RECENTLY_VIEWED,
   ],
 })
 export class DataSourceModule {}

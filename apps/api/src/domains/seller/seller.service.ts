@@ -14,7 +14,7 @@ import { RiderAssignmentService } from '../fulfilment/rider-assignment.service';
 import { NotificationService } from '../notifications/notification.service';
 import { AppError } from '../../utils/errors';
 
-interface SellerOrderItemDto {
+export interface SellerOrderItemDto {
   id: string;
   orderId: string;
   productTitle: string;
@@ -25,7 +25,7 @@ interface SellerOrderItemDto {
   createdAt: string;
 }
 
-interface SellerOrdersDto {
+export interface SellerOrdersDto {
   rows: SellerOrderItemDto[];
   total: number;
 }

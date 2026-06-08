@@ -149,6 +149,40 @@ export class CatalogueService {
     return this.listProducts({ q, page, limit }, locale);
   }
 
+  async listDeals(locale: Locale, page = 1, limit = 20): Promise<{ rows: ProductListItem[]; total: number }> {
+    const { rows: all } = await this.productRepo.findMany({ status: 'active' } as Partial<Product>, {
+      limit: 200,
+      sort: 'createdAt:desc',
+    });
+    const deals = all.filter(
+      (p) =>
+        !p.deletedAt &&
+        ((p.compareAtPrice != null && p.compareAtPrice > p.basePrice) ||
+          (p.tags ?? []).includes('deal')),
+    );
+    const total = deals.length;
+    const start = (page - 1) * limit;
+    const slice = deals.slice(start, start + limit);
+    const rows: ProductListItem[] = [];
+    for (const p of slice) {
+      const variants = await this.variantRepo.findByProductId(p.id);
+      const seller = await this.userRepo.findById(p.sellerId);
+      rows.push({
+        id: p.id,
+        title: pickTitle(p, locale),
+        basePrice: p.basePrice,
+        compareAtPrice: p.compareAtPrice,
+        image: p.images?.[0] ?? null,
+        sellerId: p.sellerId,
+        sellerName: seller?.name ?? '',
+        categoryId: p.categoryId,
+        rating: null,
+        inStock: variants.some((v) => v.stockQty - v.reservedQty > 0),
+      });
+    }
+    return { rows, total };
+  }
+
   async homeFeed(locale: Locale): Promise<HomeFeedDto> {
     const categories = await this.listCategories(locale);
     const { rows: featured } = await this.listProducts({ page: 1, limit: 8 }, locale);

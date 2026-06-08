@@ -3,13 +3,18 @@ import { SkipThrottle } from '@nestjs/throttler';
 import {
   zResolveReturnReq,
   zOverrideReq,
+  zPayoutRejectReq,
+  zAdminAnalyticsQuery,
   type ResolveReturnReq,
   type OverrideReq,
+  type PayoutRejectReq,
+  type AdminAnalyticsQuery,
   type PublicUser,
 } from '@somba/contracts';
 import { AdminService } from './admin.service';
 import { Capabilities } from '../../common/decorators/capabilities.decorator';
 import { Audit } from '../../common/decorators/audit.decorator';
+import { Idempotent } from '../../common/decorators/idempotent.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZBody, ZParam, ZQuery } from '../../common/decorators/zod-param.decorator';
 import { z } from 'zod';
@@ -61,6 +66,53 @@ export class AdminController {
   }
 
   // ── Admin COD remittances ───────────────────────────────────────────────────
+
+  @Get('admin/payouts')
+  @Capabilities('approve_payout')
+  listPayouts(
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.listPayouts({ status, page, limit });
+  }
+
+  @Post('admin/payouts/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @Capabilities('approve_payout')
+  @Audit('approve_payout', 'payout')
+  approvePayout(
+    @CurrentUser() user: PublicUser,
+    @ZParam(z.object({ id: z.string().min(1) })) params: { id: string },
+  ) {
+    return this.adminService.approvePayout(user.id, params.id);
+  }
+
+  @Post('admin/payouts/:id/paid')
+  @HttpCode(HttpStatus.OK)
+  @Capabilities('approve_payout')
+  @Idempotent()
+  @Audit('pay_payout', 'payout')
+  markPayoutPaid(@ZParam(z.object({ id: z.string().min(1) })) params: { id: string }) {
+    return this.adminService.payPayout(params.id);
+  }
+
+  @Post('admin/payouts/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @Capabilities('approve_payout')
+  @Audit('reject_payout', 'payout')
+  rejectPayout(
+    @ZParam(z.object({ id: z.string().min(1) })) params: { id: string },
+    @ZBody(zPayoutRejectReq) body: PayoutRejectReq,
+  ) {
+    return this.adminService.rejectPayout(params.id, body);
+  }
+
+  @Get('admin/analytics')
+  @Capabilities('configure_settings')
+  getAnalytics(@ZQuery(zAdminAnalyticsQuery) query: AdminAnalyticsQuery) {
+    return this.adminService.getAnalytics(query);
+  }
 
   @Get('admin/cod/remittances')
   @Capabilities('reconcile_cod')

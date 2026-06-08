@@ -18,6 +18,8 @@ import {
   type SetLanguageReq,
   type AddressReq,
   type Address,
+  zRecentlyViewedReq,
+  type RecentlyViewedReq,
 } from '@somba/contracts';
 import { AccountService } from './account.service';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -80,6 +82,35 @@ export class AccountController {
     @ZBody(zAddressReq) body: AddressReq,
   ): Promise<Address> {
     return this.accountService.updateAddress(user.id, params.id, body);
+  }
+
+  /** DELETE /me — schedule account deletion (30-day recovery) */
+  @Delete('me')
+  @HttpCode(HttpStatus.OK)
+  deleteMe(@CurrentUser() user: PU) {
+    return this.accountService.deleteAccount(user.id);
+  }
+
+  /** POST /me/restore — cancel scheduled deletion */
+  @Post('me/restore')
+  @HttpCode(HttpStatus.OK)
+  restoreMe(@CurrentUser() user: PU) {
+    return this.accountService.restoreAccount(user.id);
+  }
+
+  /** POST /me/recently-viewed */
+  @Post('me/recently-viewed')
+  trackRecentlyViewed(
+    @CurrentUser() user: PU,
+    @ZBody(zRecentlyViewedReq) body: RecentlyViewedReq,
+  ) {
+    return this.accountService.trackRecentlyViewed(user.id, body);
+  }
+
+  /** GET /me/recently-viewed */
+  @Get('me/recently-viewed')
+  listRecentlyViewed(@CurrentUser() user: PU) {
+    return this.accountService.listRecentlyViewed(user.id);
   }
 
   /** DELETE /me/addresses/:id */

@@ -16,6 +16,7 @@ export interface User {
   mustSetPassword: boolean;
   createdAt: string;
   deletedAt: string | null;
+  recoverUntil: string | null;
 }
 
 export interface IUserRepository extends IBaseRepository<User> {

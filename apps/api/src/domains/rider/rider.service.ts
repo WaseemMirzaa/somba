@@ -4,10 +4,10 @@ import type { IUserRepository } from '../../datasource/interfaces/user.repositor
 import type { IDeliveryTaskRepository, DeliveryTask } from '../../datasource/interfaces/delivery-task.repository.interface';
 import type { IOrderItemRepository } from '../../datasource/interfaces/order-item.repository.interface';
 import type { IPaymentRepository } from '../../datasource/interfaces/payment.repository.interface';
-import type { ISellerEarningRepository } from '../../datasource/interfaces/seller-earning.repository.interface';
 import type { IRiderEarningRepository } from '../../datasource/interfaces/rider-earning.repository.interface';
 import type { IOrderRepository } from '../../datasource/interfaces/order.repository.interface';
 import type { IPlatformSettingRepository } from '../../datasource/interfaces/platform-setting.repository.interface';
+import { SellerEarningService } from '../finance/seller-earning.service';
 import type { PodReq, RiderTaskDto, CodSummaryDto, RiderEarningsDto } from '@somba/contracts';
 import { OrderEngineService } from '../../engine/order-engine.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -21,10 +21,10 @@ export class RiderService {
     @Inject(REPO.DELIVERY_TASK) private readonly taskRepo: IDeliveryTaskRepository,
     @Inject(REPO.ORDER_ITEM) private readonly orderItemRepo: IOrderItemRepository,
     @Inject(REPO.PAYMENT) private readonly paymentRepo: IPaymentRepository,
-    @Inject(REPO.SELLER_EARNING) private readonly sellerEarningRepo: ISellerEarningRepository,
     @Inject(REPO.RIDER_EARNING) private readonly riderEarningRepo: IRiderEarningRepository,
     @Inject(REPO.ORDER) private readonly orderRepo: IOrderRepository,
     @Inject(REPO.PLATFORM_SETTING) private readonly settingsRepo: IPlatformSettingRepository,
+    private readonly sellerEarnings: SellerEarningService,
     private readonly orderEngine: OrderEngineService,
     private readonly notificationService: NotificationService,
   ) {}
@@ -174,19 +174,7 @@ export class RiderService {
     // Transition item: OUT_FOR_DELIVERY → DELIVERED
     await this.orderEngine.transition(task.orderItemId, 'POD_CAPTURED', { actorId: riderId });
 
-    // Accrue seller_earnings (placeholder — gross only; commission/net=gross in P3, P4 recomputes)
-    const isCodPayment = payment?.provider === 'cod';
-    await this.sellerEarningRepo.create({
-      sellerId: item.sellerId,
-      orderItemId: task.orderItemId,
-      gross: item.qty * item.unitPrice,
-      commission: 0,
-      net: item.qty * item.unitPrice,
-      status: 'pending',
-      codGated: isCodPayment,
-      clearedAt: null,
-      payoutId: null,
-    } as never);
+    await this.sellerEarnings.accrueOnDelivery(item, payment);
 
     // Accrue rider_earnings (flat per-task fee from settings)
     const feeSetting = await this.settingsRepo.getByKey('rider_task_fee');

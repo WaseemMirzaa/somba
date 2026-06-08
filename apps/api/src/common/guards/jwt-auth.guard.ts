@@ -64,6 +64,9 @@ export class JwtAuthGuard implements CanActivate {
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
+    if (user.deletedAt || (user.recoverUntil && new Date() > new Date(user.recoverUntil))) {
+      throw new UnauthorizedException('Account deleted');
+    }
 
     // Account-state gate (§7.2 locked rules)
     if (user.status === 'suspended') {

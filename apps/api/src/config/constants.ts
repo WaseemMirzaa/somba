@@ -34,6 +34,12 @@ export const REPO = {
   // P4 finance repos
   COMMISSION: Symbol('COMMISSION_REPO'),
   PAYOUT: Symbol('PAYOUT_REPO'),
+  // P4b CX repos
+  REVIEW: Symbol('REVIEW_REPO'),
+  WISHLIST: Symbol('WISHLIST_REPO'),
+  STORE_FOLLOW: Symbol('STORE_FOLLOW_REPO'),
+  DISPUTE: Symbol('DISPUTE_REPO'),
+  RECENTLY_VIEWED: Symbol('RECENTLY_VIEWED_REPO'),
 } as const;
 
 export const INTEGRATION = {

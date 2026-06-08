@@ -8,14 +8,33 @@ import type {
   IAddressRepository,
   Address as AddressRow,
 } from '../../datasource/interfaces/address.repository.interface';
+import type { IOrderRepository } from '../../datasource/interfaces/order.repository.interface';
+import type { IRecentlyViewedRepository } from '../../datasource/interfaces/recently-viewed.repository.interface';
+import type { RecentlyViewedReq } from '@somba/contracts';
 import { AppError } from '../../utils/errors';
 import { newId } from '../../utils/ids';
+
+const OPEN_ORDER_STATUSES = new Set([
+  'PENDING_PAYMENT',
+  'PAID',
+  'AUTO_PROCESSING',
+  'AWAITING_SELLER_CONFIRMATION',
+  'READY_FOR_PICKUP',
+  'RIDER_ASSIGNED',
+  'PICKED_UP',
+  'AT_WAREHOUSE',
+  'SORTED',
+  'OUT_FOR_DELIVERY',
+  'PARTIALLY_REFUNDED',
+]);
 
 @Injectable()
 export class AccountService {
   constructor(
     @Inject(REPO.USER) private readonly userRepo: IUserRepository,
     @Inject(REPO.ADDRESS) private readonly addressRepo: IAddressRepository,
+    @Inject(REPO.ORDER) private readonly orderRepo: IOrderRepository,
+    @Inject(REPO.RECENTLY_VIEWED) private readonly recentlyViewedRepo: IRecentlyViewedRepository,
   ) {}
 
   // ─── Internal helpers ──────────────────────────────────────────────────────
@@ -154,5 +173,32 @@ export class AccountService {
       throw new AppError('ACCOUNT.ADDRESS_NOT_FOUND', 404);
     }
     await this.addressRepo.softDelete(addrId);
+  }
+
+  async deleteAccount(userId: string): Promise<{ deleted: true; recoverUntil: string }> {
+    const { rows } = await this.orderRepo.findByBuyerId(userId, { limit: 100 });
+    const hasOpen = rows.some((o) => OPEN_ORDER_STATUSES.has(o.status));
+    if (hasOpen) throw new AppError('ACCOUNT.OPEN_ORDERS', 409);
+
+    const recoverUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    await this.userRepo.update(userId, { recoverUntil } as Partial<User>);
+    return { deleted: true, recoverUntil };
+  }
+
+  async restoreAccount(userId: string): Promise<{ restored: true }> {
+    const user = await this.userRepo.findById(userId);
+    if (!user?.recoverUntil) throw new AppError('ACCOUNT.NOT_PENDING_DELETION', 409);
+    await this.userRepo.update(userId, { recoverUntil: null } as Partial<User>);
+    return { restored: true };
+  }
+
+  async trackRecentlyViewed(userId: string, dto: RecentlyViewedReq) {
+    const row = await this.recentlyViewedRepo.upsertView(userId, dto.productId);
+    return { productId: row.productId, viewedAt: row.viewedAt };
+  }
+
+  async listRecentlyViewed(userId: string) {
+    const rows = await this.recentlyViewedRepo.findByBuyer(userId);
+    return { rows: rows.map((r) => ({ productId: r.productId, viewedAt: r.viewedAt })) };
   }
 }

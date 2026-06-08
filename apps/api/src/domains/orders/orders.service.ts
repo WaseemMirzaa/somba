@@ -1,5 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
-import type { Locale, CheckoutReq, OrderDto } from '@somba/contracts';
+import type { Locale, CheckoutReq, OrderDto, OrderCancelReq } from '@somba/contracts';
 import { REPO } from '../../config/constants';
 import type { IOrderRepository } from '../../datasource/interfaces/order.repository.interface';
 import type { IOrderItemRepository } from '../../datasource/interfaces/order-item.repository.interface';
@@ -16,6 +16,13 @@ import { CartService } from '../cart/cart.service';
 import { OrderEngineService } from '../../engine/order-engine.service';
 import { AppError } from '../../utils/errors';
 import { resolveZoneId } from '../../utils/zone';
+
+const CANCELLABLE = new Set([
+  'PENDING_PAYMENT',
+  'PAID',
+  'AUTO_PROCESSING',
+  'AWAITING_SELLER_CONFIRMATION',
+]);
 
 function pickTitle(p: Product, locale: Locale): string {
   return locale === 'en' ? p.titleEn ?? p.titleFr ?? '' : p.titleFr ?? p.titleEn ?? '';
@@ -170,6 +177,61 @@ export class OrdersService {
     const order = await this.orderRepo.findById(orderId);
     if (!order || order.buyerId !== buyerId) throw new AppError('ORDER.NOT_FOUND', 404);
     return this.toDto(orderId, locale);
+  }
+
+  async cancel(buyerId: string, orderId: string, dto: OrderCancelReq, locale: Locale): Promise<OrderDto> {
+    await this.getOrder(buyerId, orderId, locale);
+    const items = await this.orderItemRepo.findByOrderId(orderId);
+    const targets = dto.itemIds?.length
+      ? items.filter((i) => dto.itemIds!.includes(i.id))
+      : items;
+
+    if (targets.length === 0) throw new AppError('ORDER.NOT_FOUND', 404);
+
+    if (!dto.itemIds?.length) {
+      const blocked = items.some((i) => !CANCELLABLE.has(i.itemStatus));
+      if (blocked) throw new AppError('ORDER.CANCEL_NOT_ALLOWED', 409);
+    } else {
+      for (const item of targets) {
+        if (!CANCELLABLE.has(item.itemStatus)) {
+          throw new AppError('ORDER.CANCEL_NOT_ALLOWED', 409);
+        }
+      }
+    }
+
+    for (const item of targets) {
+      const wasPending = item.itemStatus === 'PENDING_PAYMENT';
+      await this.orderEngine.transition(item.id, 'BUYER_CANCEL', { actorId: buyerId }, {
+        cancelReason: dto.reason ?? 'buyer_cancelled',
+      });
+      const variant = await this.variantRepo.findById(item.variantId);
+      if (variant && wasPending) {
+        await this.variantRepo.update(variant.id, {
+          reservedQty: Math.max(0, variant.reservedQty - item.qty),
+        } as never);
+      }
+    }
+
+    return this.toDto(orderId, locale);
+  }
+
+  async reorder(buyerId: string, orderId: string, locale: Locale) {
+    await this.getOrder(buyerId, orderId, locale);
+    const items = await this.orderItemRepo.findByOrderId(orderId);
+    for (const item of items) {
+      const variant = await this.variantRepo.findById(item.variantId);
+      if (!variant) continue;
+      try {
+        await this.cartService.addItem(
+          buyerId,
+          { variantId: item.variantId, qty: Math.min(item.qty, 99) },
+          locale,
+        );
+      } catch {
+        // best-effort reorder
+      }
+    }
+    return this.cartService.getCart(buyerId, locale);
   }
 
   private async toDto(orderId: string, _locale: Locale): Promise<OrderDto> {

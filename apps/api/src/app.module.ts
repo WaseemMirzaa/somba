@@ -20,6 +20,10 @@ import { RiderModule } from './domains/rider/rider.module';
 import { WarehouseModule } from './domains/warehouse/warehouse.module';
 import { AdminModule } from './domains/admin/admin.module';
 import { FinanceModule } from './domains/finance/finance.module';
+import { ReviewModule } from './domains/reviews/review.module';
+import { WishlistModule } from './domains/wishlist/wishlist.module';
+import { StoreFollowModule } from './domains/store-follow/store-follow.module';
+import { DisputeModule } from './domains/disputes/dispute.module';
 
 @Module({
   imports: [
@@ -47,6 +51,10 @@ import { FinanceModule } from './domains/finance/finance.module';
     WarehouseModule,
     AdminModule,
     FinanceModule,
+    ReviewModule,
+    WishlistModule,
+    StoreFollowModule,
+    DisputeModule,
   ],
 })
 export class AppModule {}

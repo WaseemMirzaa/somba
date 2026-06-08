@@ -63,6 +63,20 @@ export class CatalogueController {
   }
 
   @Public()
+  @Get('deals')
+  listDeals(
+    @RequestLocale() locale: Locale,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.catalogueService.listDeals(
+      locale,
+      page ? Number(page) : 1,
+      limit ? Number(limit) : 20,
+    );
+  }
+
+  @Public()
   @Get('home-feed')
   homeFeed(@RequestLocale() locale: Locale) {
     return this.catalogueService.homeFeed(locale);

@@ -2,6 +2,9 @@ import { Injectable, Inject } from '@nestjs/common';
 import type { ReturnDto, OverrideReq, ResolveReturnReq, CodRemittanceDto } from '@somba/contracts';
 import { ReturnService } from '../fulfilment/return.service';
 import { CodReconciliationService } from '../finance/cod-reconciliation.service';
+import { PayoutService } from '../finance/payout.service';
+import { AnalyticsService } from '../finance/analytics.service';
+import type { AdminAnalyticsQuery, PayoutRejectReq } from '@somba/contracts';
 import { OrderEngineService } from '../../engine/order-engine.service';
 import { AppError } from '../../utils/errors';
 import { REPO } from '../../config/constants';
@@ -12,6 +15,8 @@ export class AdminService {
   constructor(
     private readonly returnService: ReturnService,
     private readonly codReconciliation: CodReconciliationService,
+    private readonly payoutService: PayoutService,
+    private readonly analyticsService: AnalyticsService,
     private readonly orderEngine: OrderEngineService,
     @Inject(REPO.ORDER_ITEM) private readonly orderItemRepo: IOrderItemRepository,
   ) {}
@@ -52,5 +57,25 @@ export class AdminService {
    */
   async listCodRemittances(filter?: { status?: string; page?: number; limit?: number }): Promise<CodRemittanceDto[]> {
     return this.codReconciliation.listRemittances(filter);
+  }
+
+  listPayouts(query: { status?: string; page?: string; limit?: string }) {
+    return this.payoutService.listAdmin(query);
+  }
+
+  approvePayout(actorId: string, payoutId: string) {
+    return this.payoutService.approve(actorId, payoutId);
+  }
+
+  payPayout(payoutId: string) {
+    return this.payoutService.markPaid(payoutId);
+  }
+
+  rejectPayout(payoutId: string, dto: PayoutRejectReq) {
+    return this.payoutService.reject(payoutId, dto);
+  }
+
+  getAnalytics(query: AdminAnalyticsQuery) {
+    return this.analyticsService.adminAnalytics(query);
   }
 }

@@ -28,6 +28,20 @@
     "updatedAt": "2026-05-01T08:00:00.000Z"
   },
   {
+    "id": "set_cod_clearance_days",
+    "settingKey": "cod_clearance_days",
+    "value": { "days": 15 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-06-08T08:00:00.000Z"
+  },
+  {
+    "id": "set_commission_deduction",
+    "settingKey": "commission_deduction",
+    "value": { "timing": "at_delivery" },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-06-08T08:00:00.000Z"
+  },
+  {
     "id": "set_payout_schedule",
     "settingKey": "payout_schedule",
     "value": { "cadence": "weekly", "clearance_hours": 48, "min_payout_usd": 10 },

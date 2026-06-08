@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "id": "wish_demo1",
+    "buyerId": "usr_buyer1",
+    "variantId": "var_001",
+    "createdAt": "2026-06-01T08:00:00.000Z"
+  }
+]
