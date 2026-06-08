@@ -78,14 +78,32 @@ export const TRANSITIONS: Record<string, Record<string, OrderStatus>> = {
 
 export function deriveHeadline(itemStatuses: string[]): { status: OrderStatus; partial: boolean } {
   if (itemStatuses.length === 0) return { status: 'PENDING_PAYMENT', partial: false };
+
+  // --- REFUNDED-aware branch (must precede the DELIVERED short-circuit and the
+  // CANCELLED-collapse). A refunded order is semantically distinct from a
+  // pre-fulfilment cancellation. ---
+  const hasRefunded = itemStatuses.some((s) => s === 'REFUNDED');
+  if (hasRefunded) {
+    // Items that are neither REFUNDED nor CANCELLED are "still-live" lines.
+    const nonRefundedNonCancelled = itemStatuses.filter(
+      (s) => s !== 'REFUNDED' && s !== 'CANCELLED',
+    );
+    if (nonRefundedNonCancelled.length === 0) {
+      // Every non-cancelled item is refunded → fully refunded.
+      return { status: 'REFUNDED', partial: false };
+    }
+    // Some refunded, some still-live → partially refunded.
+    return { status: 'PARTIALLY_REFUNDED', partial: true };
+  }
+
   if (itemStatuses.every((s) => s === 'DELIVERED')) return { status: 'DELIVERED', partial: false };
-  if (itemStatuses.every((s) => s === 'CANCELLED' || s === 'REFUNDED')) return { status: 'CANCELLED', partial: false };
+  if (itemStatuses.every((s) => s === 'CANCELLED')) return { status: 'CANCELLED', partial: false };
   if (itemStatuses.some((s) => s === 'OUT_FOR_DELIVERY')) {
-    const activeStatuses = new Set(itemStatuses.filter((s) => s !== 'CANCELLED' && s !== 'REFUNDED'));
+    const activeStatuses = new Set(itemStatuses.filter((s) => s !== 'CANCELLED'));
     const partial = activeStatuses.size > 1;
     return { status: 'OUT_FOR_DELIVERY', partial };
   }
-  const active = itemStatuses.filter((s) => s !== 'CANCELLED' && s !== 'REFUNDED');
+  const active = itemStatuses.filter((s) => s !== 'CANCELLED');
   if (active.length === 0) return { status: 'CANCELLED', partial: false };
 
   const activeStatuses = new Set(active);
@@ -93,7 +111,7 @@ export function deriveHeadline(itemStatuses: string[]): { status: OrderStatus; p
   const status = min as OrderStatus;
 
   const partial = activeStatuses.size > 1 &&
-    (status === 'OUT_FOR_DELIVERY' || status === 'DELIVERED' || status === 'PARTIALLY_REFUNDED');
+    (status === 'OUT_FOR_DELIVERY' || status === 'DELIVERED');
 
   return { status, partial };
 }
