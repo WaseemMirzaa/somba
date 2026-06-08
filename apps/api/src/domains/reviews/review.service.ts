@@ -80,4 +80,34 @@ export class ReviewService {
     const rows = all.slice(start, start + limit).map((r) => this.toDto(r));
     return { rows, total };
   }
+
+  async adminList(query: { page?: string; limit?: string }) {
+    const { page, limit } = parsePaging(query);
+    const { rows: all } = await this.reviewRepo.findMany({}, { limit: 500 });
+    const total = all.length;
+    const start = (page - 1) * limit;
+    const rows = all.slice(start, start + limit).map((r) => ({
+      id: r.id,
+      productId: r.productId,
+      productName: r.productId,
+      buyerId: r.buyerId,
+      buyerName: r.buyerId,
+      rating: r.rating,
+      body: r.comment ?? r.title ?? '',
+      hidden: r.status === 'hidden',
+      createdAt: r.createdAt,
+    }));
+    return { rows, total };
+  }
+
+  async hide(reviewId: string, reason?: string): Promise<ReviewDto> {
+    const r = await this.reviewRepo.findById(reviewId);
+    if (!r) throw new AppError('NOT_FOUND', 404);
+    const updated = await this.reviewRepo.update(reviewId, {
+      status: 'hidden',
+      hiddenReason: reason ?? 'admin_takedown',
+      updatedAt: new Date().toISOString(),
+    } as never);
+    return this.toDto(updated);
+  }
 }

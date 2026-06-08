@@ -40,5 +40,8 @@
   "error_loading": "Failed to load data",
   "previous": "Previous",
   "next": "Next",
-  "page_of": "Page {{current}} of {{total}}"
+  "page_of": "Page {{current}} of {{total}}",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "back": "Back"
 }

@@ -7,5 +7,6 @@ import { DisputeController } from './dispute.controller';
   imports: [NotificationModule],
   providers: [DisputeService],
   controllers: [DisputeController],
+  exports: [DisputeService],
 })
 export class DisputeModule {}

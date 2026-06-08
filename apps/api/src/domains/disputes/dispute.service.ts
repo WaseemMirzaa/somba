@@ -118,4 +118,23 @@ export class DisputeService {
 
     return this.toDto(updated);
   }
+
+  async adminList(query: { page?: string; limit?: string }) {
+    const { page, limit } = parsePaging(query);
+    const { rows: all } = await this.disputeRepo.findMany({}, { limit: 500 });
+    const total = all.length;
+    const start = (page - 1) * limit;
+    const rows = all.slice(start, start + limit).map((d) => this.toDto(d as Dispute));
+    return { rows, total };
+  }
+
+  async adminResolve(disputeId: string, resolution: string): Promise<DisputeDto> {
+    const d = await this.disputeRepo.findById(disputeId);
+    if (!d) throw new AppError('NOT_FOUND', 404);
+    const updated = await this.disputeRepo.update(disputeId, {
+      status: 'resolved',
+      resolution,
+    } as never);
+    return this.toDto(updated);
+  }
 }
