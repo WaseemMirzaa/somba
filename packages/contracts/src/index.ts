@@ -19,3 +19,4 @@ export * from './dto/seller-fulfilment.dto';
 export * from './dto/rider.dto';
 export * from './dto/warehouse.dto';
 export * from './dto/return.dto';
+export * from './dto/cod.dto';

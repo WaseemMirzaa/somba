@@ -1,21 +1,19 @@
-import { Injectable } from '@nestjs/common';
-import type { ReturnDto, OverrideReq, OrderDto } from '@somba/contracts';
+import { Injectable, Inject } from '@nestjs/common';
+import type { ReturnDto, OverrideReq, ResolveReturnReq, CodRemittanceDto } from '@somba/contracts';
 import { ReturnService } from '../fulfilment/return.service';
+import { CodReconciliationService } from '../finance/cod-reconciliation.service';
 import { OrderEngineService } from '../../engine/order-engine.service';
-import type { ResolveReturnReq } from '@somba/contracts';
 import { AppError } from '../../utils/errors';
-import { Inject } from '@nestjs/common';
 import { REPO } from '../../config/constants';
 import type { IOrderItemRepository } from '../../datasource/interfaces/order-item.repository.interface';
-import type { ICodRemittanceRepository, CodRemittance } from '../../datasource/interfaces/cod-remittance.repository.interface';
 
 @Injectable()
 export class AdminService {
   constructor(
     private readonly returnService: ReturnService,
+    private readonly codReconciliation: CodReconciliationService,
     private readonly orderEngine: OrderEngineService,
     @Inject(REPO.ORDER_ITEM) private readonly orderItemRepo: IOrderItemRepository,
-    @Inject(REPO.COD_REMITTANCE) private readonly codRemittanceRepo: ICodRemittanceRepository,
   ) {}
 
   /**
@@ -44,7 +42,7 @@ export class AdminService {
 
     await this.orderEngine.override(dto.orderItemId, dto.toStatus, { actorId }, dto.reason);
 
-    // Re-read the updated item and return minimal response
+    // Re-read the updated item and return it
     const updated = await this.orderItemRepo.findById(dto.orderItemId);
     return updated!;
   }
@@ -52,15 +50,7 @@ export class AdminService {
   /**
    * Admin list COD remittances — §7.4.
    */
-  async listCodRemittances(filter?: { status?: string; page?: number; limit?: number }): Promise<CodRemittance[]> {
-    const { rows: all } = await this.codRemittanceRepo.findMany({} as never);
-    let filtered = all as unknown as CodRemittance[];
-    if (filter?.status) {
-      filtered = filtered.filter((r) => r.status === filter.status);
-    }
-    const page = filter?.page ?? 1;
-    const limit = filter?.limit ?? 20;
-    const offset = (page - 1) * limit;
-    return filtered.slice(offset, offset + limit);
+  async listCodRemittances(filter?: { status?: string; page?: number; limit?: number }): Promise<CodRemittanceDto[]> {
+    return this.codReconciliation.listRemittances(filter);
   }
 }

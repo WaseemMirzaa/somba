@@ -6,15 +6,20 @@ import {
   zCreateBatchReq,
   zReassignReq,
   zDispositionReq,
+  zCreateRemittanceReq,
+  zReconcileReq,
   type ReceiveReq,
   type SortReq,
   type CreateBatchReq,
   type ReassignReq,
   type DispositionReq,
+  type CreateRemittanceReq,
+  type ReconcileReq,
   type PublicUser,
 } from '@somba/contracts';
 import { WarehouseService } from './warehouse.service';
 import { ReturnService } from '../fulfilment/return.service';
+import { CodReconciliationService } from '../finance/cod-reconciliation.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Capabilities } from '../../common/decorators/capabilities.decorator';
 import { Audit } from '../../common/decorators/audit.decorator';
@@ -29,6 +34,7 @@ export class WarehouseController {
   constructor(
     private readonly warehouseService: WarehouseService,
     private readonly returnService: ReturnService,
+    private readonly codReconciliation: CodReconciliationService,
   ) {}
 
   // ── STATIC routes FIRST (before any :id param routes) ──────────────────────
@@ -134,5 +140,42 @@ export class WarehouseController {
     @ZBody(zDispositionReq) body: DispositionReq,
   ) {
     return this.returnService.warehouseDisposition(user.id, params.id, body);
+  }
+
+  // ── COD Remittances (warehouse) — static collection before :id ─────────────
+
+  @Get('warehouse/cod/remittances')
+  @Capabilities('reconcile_cod')
+  listCodRemittances(
+    @ZQuery(z.object({
+      status: z.string().optional(),
+      page: z.coerce.number().int().positive().optional(),
+      limit: z.coerce.number().int().positive().optional(),
+    }))
+    query: { status?: string; page?: number; limit?: number },
+  ) {
+    return this.codReconciliation.listRemittances(query);
+  }
+
+  @Post('warehouse/cod/remittances')
+  @Capabilities('reconcile_cod')
+  createCodRemittance(
+    @CurrentUser() user: PublicUser,
+    @ZBody(zCreateRemittanceReq) body: CreateRemittanceReq,
+  ) {
+    return this.codReconciliation.createRemittance(user.id, body);
+  }
+
+  @Post('warehouse/cod/remittances/:id/reconcile')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @Capabilities('reconcile_cod')
+  @Audit('reconcile_cod', 'cod_remittance')
+  reconcileCod(
+    @CurrentUser() user: PublicUser,
+    @ZParam(z.object({ id: z.string().min(1) })) params: { id: string },
+    @ZBody(zReconcileReq) body: ReconcileReq,
+  ) {
+    return this.codReconciliation.reconcile(user.id, params.id, body);
   }
 }
