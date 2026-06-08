@@ -68,5 +68,19 @@
     "value": ["USD", "CDF"],
     "updatedBy": "usr_superadmin",
     "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_max_delivery_attempts",
+    "settingKey": "max_delivery_attempts",
+    "value": { "attempts": 3 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
+  },
+  {
+    "id": "set_rider_task_fee",
+    "settingKey": "rider_task_fee",
+    "value": { "usd": 1.50 },
+    "updatedBy": "usr_superadmin",
+    "updatedAt": "2026-05-01T08:00:00.000Z"
   }
 ]

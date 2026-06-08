@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "id": "wh_kin",
+    "name": "Entrepôt Kinshasa",
+    "city": "Kinshasa",
+    "createdAt": "2026-05-01T08:00:00.000Z"
+  }
+]
