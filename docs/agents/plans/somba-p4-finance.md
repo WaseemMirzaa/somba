@@ -4,8 +4,8 @@ project: somba
 phase: 4
 mode: SCRATCH
 owner: architect
-status: PLANNING            # plan-ahead draft; DO NOT BUILD yet
-finalize_gate: "Finalize (flip to READY_FOR_BUILD + issue batch 1) ONLY after P3 reaches QA_PASS. A P3 QA finding could touch the accrual hooks in rider.service.capturePod / cod-reconciliation.service.reconcile (the codGated edge P4 consumes) and would change this plan's U1/U2 contracts. Draft early, finalize late."
+status: READY_FOR_BUILD     # FINALIZED 2026-06-08 — P3 accepted (fix round 2 merged); reconciled against current code
+finalize_gate: "CLEARED 2026-06-08. P3 accepted (fix round 2 merged, 166 tests green). Re-read rider.service.capturePod (accrual block now at lines 178-189; codAmountCollected persisted line 157), cod-reconciliation.reconcile (broad codGated flip confirmed lines 132-145), deriveHeadline (REFUNDED/PARTIALLY_REFUNDED aware — confirmed state-machine.ts L79-116). All U1-U6 before/after states match current code. See §0.6 reconciliation log."
 max_parallel: 1            # backend-only phase → one developer, sequential units (CLAUDE.md §7 concurrency)
 qa_cadence: per_module     # Finance is a complete backend module; QA fires once, after all units merge, before P4 closes
 fix_round: 0
@@ -92,6 +92,62 @@ the boolean `codGated` flag (never re-computes which earnings a remittance cover
 change when P10 lands. Do NOT have P4 re-scan payments/remittances to decide
 clearance eligibility — that would couple P4 to the flip scope and break this
 guarantee. Gate on `codGated` only.
+
+**0.6 — Reconciliation log (finalize pass, 2026-06-08, against current `feat/somba-build`):**
+Re-read every file P4 touches/consumes after P3 fix round 2 merged. Findings:
+- `rider.service.capturePod()`: the inline seller_earnings accrual block is now at
+  **lines 178-189** (the `const isCodPayment = payment?.provider === 'cod';`
+  through the `sellerEarningRepo.create({...})` call). U2's "replace lines ~174-186"
+  is conceptually correct — the block to replace is precisely the
+  `const isCodPayment = ...` declaration plus the immediately-following
+  `await this.sellerEarningRepo.create({...})` call. The rider-earnings block
+  (lines 191-200) stays. `codAmountCollected` is now persisted at POD (line 157)
+  — this does NOT affect P4 (P4 reads codGated, not codAmountCollected). No change.
+- `sellerEarningRepo` is injected in rider.service constructor (line 24) and used
+  ONLY in the accrual block — confirmed via grep. U2's "remove the
+  `sellerEarningRepo` constructor dep + its `ISellerEarningRepository` import"
+  is correct (also remove the unused import on line 7).
+- `cod-reconciliation.reconcile()` flips `codGated → false` BROADLY (all
+  `codGated===true` rows, lines 132-145) — confirms §0.1 item 2 + §0.3/§0.4.
+  P4's codGated-only gate is correct now and survives the P10 scope narrowing.
+- `deriveHeadline(itemStatuses): { status, partial }` is REFUNDED/PARTIALLY_REFUNDED
+  aware (state-machine.ts L79-116: REFUNDED branch precedes DELIVERED short-circuit;
+  PARTIALLY_REFUNDED when some refunded + some live). E6 GMV branch
+  (`status ∈ {DELIVERED, PARTIALLY_REFUNDED}`) is therefore valid against the real
+  headline values. No change to §4 E6.
+- `OrderEngineService.deriveHeadline(itemStatuses)` is a public method (L71) — but
+  P4 analytics reads `order.status` (already-persisted headline), NOT re-derives;
+  no engine call needed. Confirmed.
+- `AdminModule` ALREADY imports `FinanceModule` (admin.module.ts L9) and provides
+  `OrderEngineService` + `AdminService` (L11). U3's "no new import needed; confirm
+  PayoutService/AnalyticsService exported from FinanceModule" is correct.
+- `RiderModule` imports `[FulfilmentModule]` and provides `OrderEngineService`
+  directly (rider.module.ts). U2 must change `imports` to
+  `[FulfilmentModule, FinanceModule]` (import from `../finance/finance.module`).
+- `ID_PREFIX` has `commission:'comm'`, `earning:'se'`, `payout:'pout'`,
+  `riderEarning:'re'` (id-prefixes.ts L27-30). Confirmed — do NOT add.
+- `CAPABILITY` has `approve_payout`, `configure_settings` (capabilities.ts L11-12).
+  Confirmed — do NOT add.
+- `ERROR_CODE` has `'PAYOUT.BELOW_MINIMUM'` (error-codes.ts L47); NO
+  `PAYOUT.NOTHING_TO_REQUEST` yet — U1 adds it as specified.
+- `apps/api/src/utils/money.ts` exports `formatDual` only — NO `round2`. U1 adds
+  `round2` exactly as §1.6 / U1 note specifies (no STUCK needed; the helper is
+  absent, so add it).
+- **CORRECTION — seller payout method snapshot field name:** the seller profile
+  field is **`payoutDetails`** (camelCase) on `ISellerProfileRepository`, NOT
+  `payout_details`. In §2.3 Request step 4 and U3's `requestPayout`, read the
+  snapshot from `profile.payoutDetails` (load via `REPO.SELLER_PROFILE`
+  `findByUserId(sellerId)` — confirm the finder name in the interface; if the
+  finder is `findByUser`/`getByUserId`, use the actual name — this is a lookup,
+  not a decision). Store `method = profile?.payoutDetails ?? null`.
+- `seller_earnings` interface has `findBySeller` + `findByOrderItemId` only
+  (confirmed) — U1 adds `findByStatus`, `findClearableForPayout`, `findByPayoutId`.
+- `rider_earnings` interface has `findByRider` only (confirmed) — P4 adds NO
+  rider-earning finder (U4 confirmed read-only; §2.4 unchanged).
+- Existing tests: contract dir has account/auth/commerce/fulfilment/system/throttler;
+  unit dir has auth/envelope/idempotency/order-engine/roles. U6's new files
+  (finance.contract + 4 unit specs) do not collide. Baseline is **166 tests**
+  (header) — U6 expects all green + new.
 
 **0.5 — Clearance clock reference time (canonical):**
 The 48h clearance window is measured from the **earning row's `createdAt`** for
@@ -216,10 +272,13 @@ No notification on clearance (silent; sellers see it via the earnings summary).
 3. If `available < min_payout_usd` (from `payout_schedule`, default 10) →
    throw `PAYOUT.BELOW_MINIMUM` (422).
 4. Create `payouts` row `{ sellerId, amount: round2(available), fee: 0,
-   status: 'requested', method: <seller payout_details snapshot>, rejectReason:
-   null, approvedBy: null, paidAt: null }`. (method = the seller's
-   `seller_profiles.payout_details` JSON; load via SELLER_PROFILE repo by
-   userId; if profile missing, store `null`.)
+   status: 'requested', requestedAt: new Date().toISOString(),
+   method: <seller payoutDetails snapshot>, rejectReason: null, approvedBy: null,
+   paidAt: null }`. (method = the seller's `seller_profiles.payoutDetails` JSON
+   [camelCase — see §0.6 correction]; load via `REPO.SELLER_PROFILE` by userId
+   using the interface's actual finder name [look it up:
+   `seller-profile.repository.interface.ts` — likely `findByUserId`; use the real
+   name, do NOT guess]; if profile missing, store `null`.)
 5. Mark every included earning `payoutId = <new payout id>` (so it is excluded
    from future requests; earnings stay `status: 'cleared'` until paid).
 6. Notify the seller: `notify(sellerId, 'payout_requested', { payoutId, amount },
@@ -679,8 +738,10 @@ code. U1 ends with `node scripts/i18n-check.mjs` green and
 - Add constructor dep `private sellerEarnings: SellerEarningService` (import from
   `../finance/seller-earning.service`).
 - In `capturePod`, **replace** the inline `seller_earnings` create block
-  (current lines ~174-186, the `const isCodPayment = ...` through the
-  `sellerEarningRepo.create({...})` call) with:
+  (current lines **178-189** post-P3-fix-round-2, the
+  `const isCodPayment = payment?.provider === 'cod';` declaration through the
+  `await this.sellerEarningRepo.create({...});` call — and delete the now-unused
+  `isCodPayment` local) with:
   ```ts
   await this.sellerEarnings.accrueOnDelivery(item, payment ?? null);
   ```
@@ -1026,14 +1087,32 @@ All SEQUENTIAL. `max_parallel: 1`. Build order: U1 → (U2,U3 bundle) → U4 →
 
 ---
 
-## Task assignment — batch 1
-> **GATED: do not issue until P3 = QA_PASS** (see `finalize_gate` in header).
-> When finalized, batch 1 = **U1 only** (foundation: tokens, repos, finders,
-> error code, round2). It is independent and unblocks everything. One senior
-> developer. When U1 is done and verified, batch 2 = the **[U2,U3] bundle**
-> (one senior dev), then batch 3 = **U4**, then batch 4 = the **[U5,U6] bundle**.
-> Dev instruction: build exactly the assigned unit, commit per the message above,
-> write `builds/somba-p4-finance-U1.md`, return to the architect. If anything in
-> the plan is unspecified or contradicts the code, STUCK immediately — do not
-> improvise (especially around the `codGated` semantics §0.3 and the accrual move
-> §2.1, which a P3 QA fix could have shifted).
+## Task assignment — batch 1  (ISSUED — gate cleared 2026-06-08)
+
+**Build NOW: U1 only** — foundation: REPO tokens (`COMMISSION`, `PAYOUT`), the two
+new repo interfaces (`commission.repository.interface.ts`,
+`payout.repository.interface.ts`), the two new mock repos
+(`mock-commission.repository.ts`, `mock-payout.repository.ts`), the three new
+seller-earning finders (interface + mock), the `'PAYOUT.NOTHING_TO_REQUEST'`
+error code + FR/EN labels, and `round2` in `utils/money.ts`. Wire both new repos
+into `data-source.module.ts` (providers + exports). See §7 U1 for the byte-exact
+spec.
+
+**Why first:** U1 is the only INDEPENDENT unit; everything else depends on its
+tokens/repos/finders. It introduces zero behavioural change, so the full suite
+must stay green after it.
+
+**Gates U1 must pass before returning:**
+`npm run build --workspace packages/contracts` (new error code compiled), then
+`node scripts/i18n-check.mjs` (green — FR+EN cover `PAYOUT.NOTHING_TO_REQUEST`),
+then `npm test --workspace apps/api` (166 baseline green — no behaviour change).
+
+**Then (after U1 verified):** batch 2 = **[U2,U3] bundle** (one senior dev) →
+batch 3 = **U4** → batch 4 = **[U5,U6] bundle**. All sequential, `max_parallel:1`.
+
+**Dev instruction:** build exactly U1, commit with the message in §7 U1, write
+`builds/somba-p4-finance-U1.md`, return to the architect. If anything in the plan
+is unspecified or contradicts the code, STUCK immediately — do not improvise.
+Spot-checks already reconciled against current code (§0.6); the accrual move
+(§2.1, U2) and `codGated` semantics (§0.3) are confirmed stable — but U1 does NOT
+touch them, so no risk in this batch.
