@@ -345,9 +345,9 @@ describe('OrderEngineService unit', () => {
       expect(result.partial).toBe(false);
     });
 
-    it('returns CANCELLED when all items are CANCELLED or REFUNDED', () => {
+    it('returns REFUNDED when items are CANCELLED + REFUNDED', () => {
       const result = deriveHeadline(['CANCELLED', 'REFUNDED', 'CANCELLED']);
-      expect(result.status).toBe('CANCELLED');
+      expect(result.status).toBe('REFUNDED');
       expect(result.partial).toBe(false);
     });
 
@@ -371,6 +371,36 @@ describe('OrderEngineService unit', () => {
       const result = deriveHeadline(['DELIVERED', 'OUT_FOR_DELIVERY']);
       expect(result.status).toBe('OUT_FOR_DELIVERY');
       expect(result.partial).toBe(true);
+    });
+
+    it('returns REFUNDED (not CANCELLED) when the only non-cancelled item is REFUNDED', () => {
+      const result = deriveHeadline(['REFUNDED']);
+      expect(result.status).toBe('REFUNDED');
+      expect(result.partial).toBe(false);
+    });
+
+    it('returns REFUNDED when every non-cancelled item is REFUNDED (mix with CANCELLED)', () => {
+      const result = deriveHeadline(['REFUNDED', 'CANCELLED']);
+      expect(result.status).toBe('REFUNDED');
+      expect(result.partial).toBe(false);
+    });
+
+    it('returns PARTIALLY_REFUNDED for [DELIVERED, REFUNDED]', () => {
+      const result = deriveHeadline(['DELIVERED', 'REFUNDED']);
+      expect(result.status).toBe('PARTIALLY_REFUNDED');
+      expect(result.partial).toBe(true);
+    });
+
+    it('returns PARTIALLY_REFUNDED when one of several live items is refunded', () => {
+      const result = deriveHeadline(['REFUNDED', 'OUT_FOR_DELIVERY', 'SORTED']);
+      expect(result.status).toBe('PARTIALLY_REFUNDED');
+      expect(result.partial).toBe(true);
+    });
+
+    it('still returns CANCELLED when all items are CANCELLED (no REFUNDED)', () => {
+      const result = deriveHeadline(['CANCELLED', 'CANCELLED']);
+      expect(result.status).toBe('CANCELLED');
+      expect(result.partial).toBe(false);
     });
   });
 });

@@ -151,8 +151,11 @@ export class RiderService {
       await this.paymentRepo.update(payment.id, {
         collectedByRiderId: riderId,
         codCollectedAt: new Date().toISOString(),
+        // Persist rider-collected amount; default to full payment.amount when the
+        // rider omits it (door-collected the exact due). Variance vs amount is
+        // computed later at remittance reconcile — POD is never blocked (§6).
+        codAmountCollected: dto.codAmountCollected ?? payment.amount,
       } as never);
-      // Note: codAmountCollected variance is stored; do NOT block POD for variance (§6)
     }
 
     // Write proof and advance task status
@@ -291,7 +294,7 @@ export class RiderService {
         taskId: t.id,
         orderItemId: t.orderItemId,
         amountExpected: payment.amount,
-        amountCollected: null, // variance stored at remittance-reconcile time
+        amountCollected: payment.codAmountCollected,
       });
     }
 

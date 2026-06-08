@@ -104,28 +104,53 @@ export class WarehouseService {
     const item = await this.orderItemRepo.findById(dto.orderItemId);
     if (!item) throw new AppError('ORDER.NOT_FOUND', 404);
 
-    await this.orderEngine.transition(dto.orderItemId, 'SORT', { actorId });
+    // Item-status transition. A fresh item arrives AT_WAREHOUSE → SORT → SORTED.
+    // A RESCHEDULED item is ALREADY SORTED (FAILED_DELIVERY → RESCHEDULE → SORTED
+    // happened in reschedule()); re-running SORT would be an illegal transition.
+    // For the rescheduled case we skip the transition and only re-attach the task.
+    const isReSort = item.itemStatus === 'SORTED';
+    if (!isReSort) {
+      await this.orderEngine.transition(dto.orderItemId, 'SORT', { actorId });
+    }
 
-    // Find existing delivery task for this item
+    // Find existing delivery task for this item.
     const tasks = await this.taskRepo.findByOrderItemId(dto.orderItemId);
-    let deliveryTask = tasks.find((t) => t.type === 'delivery') ?? null;
+    const deliveryTask = tasks.find((t) => t.type === 'delivery') ?? null;
 
-    // Determine which batch to attach to
+    // Resolve the target batch:
+    //   1. explicit dto.batchId, else
+    //   2. first open 'building' batch, else
+    //   3. create a building batch for the item's delivery zone (§2.5.3) so the
+    //      task is never orphaned (finding 4).
     let targetBatchId: string | null = dto.batchId ?? null;
     if (!targetBatchId) {
-      // Find an open building batch
       const buildingBatches = await this.batchRepo.findByStatus('building');
       if (buildingBatches.length > 0) {
         targetBatchId = buildingBatches[0].id;
+      } else {
+        const order = await this.orderRepo.findById(item.orderId);
+        const zoneId = order?.deliveryZoneId ?? null;
+        const created = await this.batchRepo.create({
+          warehouseId: 'wh_kin', // P10 carry: resolve from authenticated warehouse user in live mode
+          zoneId,
+          direction: null,
+          riderId: null,
+          status: 'building',
+          dispatchedAt: null,
+        } as never);
+        const assigned = await this.riderAssignment.autoAssignBatch(created);
+        targetBatchId = assigned.id;
       }
     }
 
     if (deliveryTask) {
-      if (targetBatchId) {
-        await this.taskRepo.update(deliveryTask.id, { batchId: targetBatchId } as never);
-      }
+      // Re-attach (covers both fresh-but-task-exists and the rescheduled case):
+      // restore batch link AND reset the task to a dispatchable 'assigned' state.
+      await this.taskRepo.update(deliveryTask.id, {
+        batchId: targetBatchId,
+        status: 'assigned',
+      } as never);
     } else {
-      // Create a new delivery task
       await this.taskRepo.create({
         type: 'delivery',
         orderItemId: dto.orderItemId,
