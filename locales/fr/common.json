@@ -13,6 +13,8 @@
     "dashboard": "Tableau de bord",
     "orders": "Commandes",
     "payouts": "Paiements",
+    "products": "Produits",
+    "storefront": "Boutique",
     "profile": "Profil",
     "addresses": "Adresses"
   },

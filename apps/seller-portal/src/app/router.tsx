@@ -13,6 +13,8 @@ import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { OrdersScreen } from '../features/orders/OrdersScreen';
 import { OrderDetailScreen } from '../features/orders/OrderDetailScreen';
 import { PayoutsScreen } from '../features/payouts/PayoutsScreen';
+import { ProductsScreen } from '../features/products/ProductsScreen';
+import { StorefrontScreen } from '../features/storefront/StorefrontScreen';
 
 export const router = createBrowserRouter([
   {
@@ -36,6 +38,8 @@ export const router = createBrowserRouter([
           { path: '/orders', element: <OrdersScreen /> },
           { path: '/orders/:id', element: <OrderDetailScreen /> },
           { path: '/payouts', element: <PayoutsScreen /> },
+          { path: '/products', element: <ProductsScreen /> },
+          { path: '/storefront', element: <StorefrontScreen /> },
           { path: '/profile', element: <ProfileScreen /> },
           { path: '/addresses', element: <AddressBookScreen /> },
         ],

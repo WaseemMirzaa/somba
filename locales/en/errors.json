@@ -30,7 +30,9 @@
   "INTERNAL": "Internal error",
   "ACCOUNT": {
     "ADDRESS_NOT_FOUND": "Address not found",
-    "MAX_ADDRESSES": "Maximum number of addresses reached"
+    "MAX_ADDRESSES": "Maximum number of addresses reached",
+    "OPEN_ORDERS": "Close or complete open orders before deleting your account",
+    "NOT_PENDING_DELETION": "Account is not scheduled for deletion"
   },
   "CART": {
     "PROMO_INVALID": "Invalid promo code",
@@ -75,5 +77,16 @@
     "NO_RIDER_AVAILABLE": "No rider available",
     "INVALID_POD": "Invalid proof of delivery",
     "TASK_NOT_YOURS": "Task not assigned to you"
+  },
+  "REVIEW": {
+    "NOT_VERIFIED_PURCHASE": "You can only review delivered items you purchased",
+    "ALREADY_EXISTS": "You have already reviewed this item",
+    "PRODUCT_MISMATCH": "Review does not match the purchased product"
+  },
+  "STORE": {
+    "NOT_FOUND": "Store not found"
+  },
+  "DISPUTE": {
+    "ALREADY_OPEN": "A dispute is already open for this order"
   }
 }

@@ -30,7 +30,9 @@
   "INTERNAL": "Erreur interne",
   "ACCOUNT": {
     "ADDRESS_NOT_FOUND": "Adresse introuvable",
-    "MAX_ADDRESSES": "Nombre maximal d'adresses atteint"
+    "MAX_ADDRESSES": "Nombre maximal d'adresses atteint",
+    "OPEN_ORDERS": "Terminez vos commandes en cours avant de supprimer votre compte",
+    "NOT_PENDING_DELETION": "Le compte n'est pas en cours de suppression"
   },
   "CART": {
     "PROMO_INVALID": "Code promo invalide",
@@ -75,5 +77,16 @@
     "NO_RIDER_AVAILABLE": "Aucun livreur disponible",
     "INVALID_POD": "Preuve de livraison invalide",
     "TASK_NOT_YOURS": "Tâche non assignée à vous"
+  },
+  "REVIEW": {
+    "NOT_VERIFIED_PURCHASE": "Vous ne pouvez évaluer que les articles livrés que vous avez achetés",
+    "ALREADY_EXISTS": "Vous avez déjà évalué cet article",
+    "PRODUCT_MISMATCH": "L'évaluation ne correspond pas au produit acheté"
+  },
+  "STORE": {
+    "NOT_FOUND": "Boutique introuvable"
+  },
+  "DISPUTE": {
+    "ALREADY_OPEN": "Un litige est déjà ouvert pour cette commande"
   }
 }

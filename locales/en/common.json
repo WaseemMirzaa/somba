@@ -13,6 +13,8 @@
     "dashboard": "Dashboard",
     "orders": "Orders",
     "payouts": "Payouts",
+    "products": "Products",
+    "storefront": "Storefront",
     "profile": "Profile",
     "addresses": "Addresses"
   },
