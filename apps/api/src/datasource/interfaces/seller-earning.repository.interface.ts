@@ -17,4 +17,7 @@ export interface SellerEarning {
 export interface ISellerEarningRepository extends IBaseRepository<SellerEarning> {
   findBySeller(sellerId: string): Promise<SellerEarning[]>;
   findByOrderItemId(orderItemId: string): Promise<SellerEarning[]>;
+  findByStatus(status: string): Promise<SellerEarning[]>;
+  findClearableForPayout(sellerId: string): Promise<SellerEarning[]>; // status='cleared' && payoutId===null
+  findByPayoutId(payoutId: string): Promise<SellerEarning[]>;
 }

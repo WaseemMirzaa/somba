@@ -31,6 +31,9 @@ export const REPO = {
   RIDER_EARNING: Symbol('RIDER_EARNING_REPO'),
   SELLER_EARNING: Symbol('SELLER_EARNING_REPO'),
   NOTIFICATION: Symbol('NOTIFICATION_REPO'),
+  // P4 finance repos
+  COMMISSION: Symbol('COMMISSION_REPO'),
+  PAYOUT: Symbol('PAYOUT_REPO'),
 } as const;
 
 export const INTEGRATION = {

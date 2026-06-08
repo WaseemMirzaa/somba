@@ -1,5 +1,13 @@
 import type { Locale } from '@somba/contracts';
 
+/**
+ * Rounds a number to 2 decimal places (banker-safe epsilon rounding).
+ * Used for commission/net computations to avoid float drift.
+ */
+export function round2(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
 export interface DualAmount {
   usd: string;
   cdf: string;

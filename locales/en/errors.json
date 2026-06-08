@@ -65,7 +65,8 @@
     "WINDOW_EXPIRED": "Return window expired"
   },
   "PAYOUT": {
-    "BELOW_MINIMUM": "Below minimum payout"
+    "BELOW_MINIMUM": "Below minimum payout",
+    "NOTHING_TO_REQUEST": "No cleared earnings to request"
   },
   "COD": {
     "ALREADY_RECONCILED": "Already reconciled"

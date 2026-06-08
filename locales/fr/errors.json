@@ -65,7 +65,8 @@
     "WINDOW_EXPIRED": "Délai de retour dépassé"
   },
   "PAYOUT": {
-    "BELOW_MINIMUM": "Montant inférieur au minimum"
+    "BELOW_MINIMUM": "Montant inférieur au minimum",
+    "NOTHING_TO_REQUEST": "Aucun gain disponible à demander"
   },
   "COD": {
     "ALREADY_RECONCILED": "Déjà réconcilié"
