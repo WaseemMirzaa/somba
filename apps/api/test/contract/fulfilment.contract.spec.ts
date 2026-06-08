@@ -392,6 +392,14 @@ describeSuite('Fulfilment contract (P3 U8 — full chain, mock mode)', () => {
       );
       expect(item).toBeDefined();
     });
+
+    it('order headline is REFUNDED (not CANCELLED) after full refund', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/orders/${orderId}`)
+        .set('Authorization', `Bearer ${buyerToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe('REFUNDED');
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────────
@@ -521,12 +529,16 @@ describeSuite('Fulfilment contract (P3 U8 — full chain, mock mode)', () => {
       expect(res.body.data.status).toBe('delivered');
     });
 
-    it('/rider/cod/summary shows COD amount for rider2', async () => {
+    it('/rider/cod/summary shows COD amount collected (49.99) for rider2', async () => {
       const res = await request(app.getHttpServer())
         .get('/rider/cod/summary')
         .set('Authorization', `Bearer ${rider2Token}`);
       expect(res.status).toBe(200);
       expect(typeof res.body.data.amountExpected).toBe('number');
+      const codDelivery = (res.body.data.deliveries as Array<{ orderItemId: string | null; amountCollected: number | null }>)
+        .find((d) => d.orderItemId === codOrderItemId);
+      expect(codDelivery).toBeDefined();
+      expect(codDelivery!.amountCollected).toBe(49.99);
     });
 
     it('warehouse creates COD remittance for rider2', async () => {
@@ -696,6 +708,107 @@ describeSuite('Fulfilment contract (P3 U8 — full chain, mock mode)', () => {
         .get(`/orders/${failOrderId}`)
         .set('Authorization', `Bearer ${buyerToken}`);
       expect(orderRes.body.data.status).toBe('SORTED');
+    });
+
+    it('after reschedule, warehouse re-sorts the SORTED item (no batchId) → new batch auto-created, task re-attached', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/warehouse/sort')
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .send({ orderItemId: failOrderItemId });
+      expect(res.status).toBe(200);
+      expect(res.body.data.itemStatus).toBe('SORTED');
+
+      // The delivery task is re-attached to a building batch (batchId not null).
+      const tasksRes = await request(app.getHttpServer())
+        .get('/rider/tasks')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      const task = (tasksRes.body.data as Array<{ id: string; type: string; orderItemId: string; batchId: string | null }>)
+        .find((t) => t.type === 'delivery' && t.orderItemId === failOrderItemId);
+      expect(task).toBeDefined();
+      expect(task!.batchId).toBeTruthy();
+      failDeliveryTaskId = task!.id;
+    });
+
+    it('re-dispatch the re-attached task → item OUT_FOR_DELIVERY again (2nd attempt)', async () => {
+      const tasksRes = await request(app.getHttpServer())
+        .get('/rider/tasks')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      const task = (tasksRes.body.data as Array<{ id: string; type: string; orderItemId: string; batchId: string | null }>)
+        .find((t) => t.type === 'delivery' && t.orderItemId === failOrderItemId);
+      const batchId = task!.batchId as string;
+
+      const res = await request(app.getHttpServer())
+        .post(`/warehouse/batches/${batchId}/dispatch`)
+        .set('Authorization', `Bearer ${warehouseToken}`);
+      expect(res.status).toBe(200);
+
+      const orderRes = await request(app.getHttpServer())
+        .get(`/orders/${failOrderId}`)
+        .set('Authorization', `Bearer ${buyerToken}`);
+      expect(orderRes.body.data.status).toBe('OUT_FOR_DELIVERY');
+    });
+
+    it('drives fail → reschedule → re-sort → re-dispatch until MAX_ATTEMPTS → ON_HOLD', async () => {
+      // max_delivery_attempts = 3 (seeded). One fail already occurred (attempts=1)
+      // and the 2nd dispatch is live above. Fail #2, reschedule, re-sort,
+      // re-dispatch, then fail #3 → reschedule must hit MAX_ATTEMPTS → ON_HOLD.
+      const refetchDeliveryTaskId = async (): Promise<string> => {
+        const r = await request(app.getHttpServer())
+          .get('/rider/tasks')
+          .set('Authorization', `Bearer ${rider2Token}`);
+        const t = (r.body.data as Array<{ id: string; type: string; orderItemId: string }>)
+          .find((x) => x.type === 'delivery' && x.orderItemId === failOrderItemId);
+        return t!.id;
+      };
+
+      // Fail #2
+      let tid = await refetchDeliveryTaskId();
+      await request(app.getHttpServer())
+        .post(`/rider/tasks/${tid}/fail`)
+        .set('Authorization', `Bearer ${rider2Token}`)
+        .send({ reason: 'Buyer not home (2)' })
+        .expect(200);
+
+      // Reschedule (attempts=2 < 3) → SORTED
+      await request(app.getHttpServer())
+        .post(`/warehouse/tasks/${tid}/reschedule`)
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .expect(200);
+
+      // Re-sort (no batchId) → re-attach, then re-dispatch
+      await request(app.getHttpServer())
+        .post('/warehouse/sort')
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .send({ orderItemId: failOrderItemId })
+        .expect(200);
+      const tasksRes2 = await request(app.getHttpServer())
+        .get('/rider/tasks')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      const task2 = (tasksRes2.body.data as Array<{ type: string; orderItemId: string; batchId: string | null }>)
+        .find((t) => t.type === 'delivery' && t.orderItemId === failOrderItemId);
+      await request(app.getHttpServer())
+        .post(`/warehouse/batches/${task2!.batchId}/dispatch`)
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .expect(200);
+
+      // Fail #3 (attempts becomes 3)
+      tid = await refetchDeliveryTaskId();
+      await request(app.getHttpServer())
+        .post(`/rider/tasks/${tid}/fail`)
+        .set('Authorization', `Bearer ${rider2Token}`)
+        .send({ reason: 'Buyer not home (3)' })
+        .expect(200);
+
+      // Reschedule with attempts >= max → MAX_ATTEMPTS → ON_HOLD
+      const reschedRes = await request(app.getHttpServer())
+        .post(`/warehouse/tasks/${tid}/reschedule`)
+        .set('Authorization', `Bearer ${warehouseToken}`);
+      expect(reschedRes.status).toBe(200);
+
+      const orderRes = await request(app.getHttpServer())
+        .get(`/orders/${failOrderId}`)
+        .set('Authorization', `Bearer ${buyerToken}`);
+      expect(orderRes.body.data.status).toBe('ON_HOLD');
     });
   });
 
