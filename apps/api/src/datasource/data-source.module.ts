@@ -35,6 +35,8 @@ import { MockRefundRepository } from './mock/mock-refund.repository';
 import { MockRiderEarningRepository } from './mock/mock-rider-earning.repository';
 import { MockSellerEarningRepository } from './mock/mock-seller-earning.repository';
 import { MockNotificationRepository } from './mock/mock-notification.repository';
+import { MockCommissionRepository } from './mock/mock-commission.repository';
+import { MockPayoutRepository } from './mock/mock-payout.repository';
 
 @Global()
 @Module({
@@ -289,6 +291,23 @@ import { MockNotificationRepository } from './mock/mock-notification.repository'
           ? new MockNotificationRepository(store)
           : new SqlStubRepository('notifications'),
     },
+    // P4 finance repos
+    {
+      provide: REPO.COMMISSION,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockCommissionRepository(store)
+          : new SqlStubRepository('commissions'),
+    },
+    {
+      provide: REPO.PAYOUT,
+      inject: [ConfigService, MockStore],
+      useFactory: (cfg: ConfigService<Env, true>, store: MockStore) =>
+        cfg.get('DATA_SOURCE_MODE', { infer: true }) === 'mock'
+          ? new MockPayoutRepository(store)
+          : new SqlStubRepository('payouts'),
+    },
   ],
   exports: [
     MockStore,
@@ -324,6 +343,9 @@ import { MockNotificationRepository } from './mock/mock-notification.repository'
     REPO.RIDER_EARNING,
     REPO.SELLER_EARNING,
     REPO.NOTIFICATION,
+    // P4 finance repos
+    REPO.COMMISSION,
+    REPO.PAYOUT,
   ],
 })
 export class DataSourceModule {}

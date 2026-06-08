@@ -21,4 +21,25 @@ export class MockSellerEarningRepository extends MockBaseRepository<SellerEarnin
       (r) => !r['deletedAt'] && r['orderItemId'] === orderItemId,
     ) as unknown as SellerEarning[];
   }
+
+  async findByStatus(status: string): Promise<SellerEarning[]> {
+    await this.tick();
+    return Array.from(this.map.values()).filter(
+      (r) => !r['deletedAt'] && r['status'] === status,
+    ) as unknown as SellerEarning[];
+  }
+
+  async findClearableForPayout(sellerId: string): Promise<SellerEarning[]> {
+    await this.tick();
+    return Array.from(this.map.values()).filter(
+      (r) => !r['deletedAt'] && r['sellerId'] === sellerId && r['status'] === 'cleared' && r['payoutId'] === null,
+    ) as unknown as SellerEarning[];
+  }
+
+  async findByPayoutId(payoutId: string): Promise<SellerEarning[]> {
+    await this.tick();
+    return Array.from(this.map.values()).filter(
+      (r) => !r['deletedAt'] && r['payoutId'] === payoutId,
+    ) as unknown as SellerEarning[];
+  }
 }
