@@ -4,8 +4,8 @@ project: somba
 phase: 3
 mode: SCRATCH
 owner: architect
-status: QA_REPORTED        # QA deep review — 3 MAJOR, 1 MINOR (2026-06-08)
-fix_round: 1
+status: ACCEPTED_PENDING_FINAL_QA  # fix round 2 merged (166 tests, all 4 findings covered by new tests). Deep re-QA DEFERRED to final comprehensive QA per Waseem directive (2026-06-08): "complete all remaining tasks then do qa". Partial re-QA before stop confirmed F2 resolved.
+fix_round: 2
 updated: 2026-06-08
 ---
 

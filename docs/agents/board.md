@@ -7,7 +7,7 @@ updates it on every status transition. Keep rows terse.
 
 | Project | Epic | Mode | Status | Current phase | Notes |
 | ------- | ---- | ---- | ------ | ------------- | ----- |
-| somba | Somba&Teka marketplace | SCRATCH | IN_PROGRESS (paused: usage limit, resets 6:50am PKT) | P1✔ P2✔ P1.5✔ P3(READY_FOR_QA) P4(plan drafted) | P1+P2+web QA_PASS & merged. P3 all 8 units merged + architect full-verify PASS (157 tests green) → **P3 QA is the next gate (not yet run)**. P4 finance plan fully drafted (gated on P3 QA_PASS, not built). P5–P12 pending. Mobile = code-now-verify-later (no Flutter SDK). ONE final PR at end. Last commit ab67e67. |
+| somba | Somba&Teka marketplace | SCRATCH | IN_PROGRESS | P1✔ P2✔ P1.5✔ P3✔(accepted, re-QA deferred) → building P4 | **Directive: build ALL phases, then ONE final QA.** Per-phase deep QA deferred; automated gates (tsc/jest/i18n) kept at each merge. P3 fix round 2 merged (166 tests). Now: P4 finance → P4b CX endpoints → frontends P5/P6/P7/P8/P9 → P10 → P11 → P12 → final comprehensive QA + Mode 7 + single PR. Mobile = code-now-verify-later (no Flutter SDK). |
 
 ## Active tasks
 
