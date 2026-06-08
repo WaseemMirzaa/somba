@@ -5,10 +5,10 @@ phase: 3
 mode: SCRATCH
 title: Fulfilment (backend, mock mode) — seller-ready → rider assign (Δ6) → warehouse → POD → returns (Δ5) → COD reconciliation (Δ2)
 owner: architect
-status: READY_FOR_BUILD     # FINALIZED 2026-06-08 against P2 QA_PASS tree on feat/somba-build
+status: READY_FOR_BUILD     # FIX ROUND 2 designed 2026-06-08 — 3 MAJOR + 1 MINOR from QA
 max_parallel: 1            # backend-only phase → ONE developer, sequential units
 qa_cadence: per_module     # P3 is a complete fulfilment surface
-fix_round: 0
+fix_round: 2
 depends_on: P2 (QA_PASS, feat/somba-build — P2 fix round 1 reconciled)
 updated: 2026-06-08
 finalize_gate: "CLEARED 2026-06-08. Plan re-read against the live feat/somba-build P2 tree (post fix-round-1) and reconciled — see §0.1 Finalization reconciliation. Status flipped PLANNING → READY_FOR_BUILD. Batch 1 (Bundle A = U1+U2) is the first developer assignment."
@@ -1095,3 +1095,741 @@ No `tier: junior` units — every unit involves logic/state/new modules.
 **Subsequent batches (for reference, dispatched one at a time after each
 returns):** batch 2 = Bundle B [U3,U4]; batch 3 = Bundle C [U5,U6,U7];
 batch 4 = U8.
+
+---
+
+## Fix plan round 2
+
+> **Source:** QA review (`reviews/somba-p3-fulfilment.md` → "## QA review",
+> verdict `QA_REPORTED`, 3 MAJOR + 1 MINOR, build `@ 1bca9ef`).
+> **Baseline:** canonical `feat/somba-build` HEAD `1bca9ef`, `npm test
+> --workspace apps/api` → **157/157, 11 suites**, typecheck EXIT 0, i18n-check
+> PASSED (46 codes FR+EN). All four findings are point-fixes, not redesigns.
+> **Verdict on each:** all four are FIXED (none deferred).
+>
+> **Concurrency:** backend-only → **ONE senior developer, sequential.** All
+> four items + the test extensions are ONE developer task (one batch). Commit
+> per work unit FU1–FU4 (four commits), one build note
+> `docs/agents/builds/somba-p3-fulfilment-FIX2.md`.
+>
+> **i18n / locales:** NO locale or enum additions are required. Verified on the
+> tree: `ORDER_STATUS` already contains `'PARTIALLY_REFUNDED'`
+> (`packages/contracts/src/enums.ts:44`); `locales/en/enums.json:20` and
+> `locales/fr/enums.json:20` already carry `orderStatus.PARTIALLY_REFUNDED`
+> ("Partially refunded" / "Partiellement remboursé"). No new error codes. Do
+> NOT touch any locale file in this round.
+>
+> **Read before you change.** Re-read each cited file at HEAD `1bca9ef` before
+> editing — the line numbers below are pinned to that tree. If any line ref has
+> drifted, return to the architect; do not improvise.
+
+### Root-cause summary
+
+| Finding | Severity | Root cause | Fix unit |
+|---|---|---|---|
+| 1 | MAJOR | `sort()` attach logic is gated behind the `SORT` transition (legal only from `AT_WAREHOUSE`); a rescheduled `SORTED` item with a batchless task has no re-attach path → re-dispatch + `MAX_ATTEMPTS→ON_HOLD` unreachable. | FU1 |
+| 4 | MINOR | `sort()` with no `batchId` and no `building` batch creates an orphan task (`batchId:null`) instead of creating a building batch for the delivery zone (§2.5.3 deviation). | FU1 (same method) |
+| 2 | MAJOR | `capturePod()` COD branch drops `dto.codAmountCollected`; `codSummary()` hardcodes `amountCollected: null`. Nothing persists the rider-collected figure. | FU2 |
+| 3 | MAJOR | `deriveHeadline()` has no REFUNDED-aware branch — all-REFUNDED collapses to `CANCELLED`, mixed `[DELIVERED, REFUNDED]` filters REFUNDED out and reports `DELIVERED`; `PARTIALLY_REFUNDED` is never emitted as a `status`. | FU3 |
+
+Findings 1 and 4 share one method (`warehouse.service.sort`) and are fixed in
+one unit (FU1). Test extensions are FU4.
+
+---
+
+### FU1 — Re-batch path for rescheduled SORTED items + create-batch fallback (findings 1 & 4)
+
+**File:** `apps/api/src/domains/warehouse/warehouse.service.ts`
+
+**Design decision (which of QA's options):** adopt a hybrid of QA options (a)
+and (c)-flavoured **(a) + create-batch fallback**. The single guarded write
+path is preserved: `transition(SORT)` is called ONLY when the item is fresh
+from `AT_WAREHOUSE`; for an already-`SORTED` (rescheduled) item we SKIP the
+transition (the item is already in the correct state) and re-attach its
+existing delivery task to a batch. This is idempotent and keeps the engine the
+sole status writer (no illegal `SORT` from `SORTED`). The create-batch fallback
+(finding 4) is folded into the same `sort()` rewrite: when no `batchId` is given
+and no `building` batch exists, create one for the item's **delivery zone** so a
+task is never orphaned.
+
+**Resolving "delivery zone" for the fallback batch:** the order item's order
+carries `deliveryZoneId` (set at checkout; confirm field name on the `Order`
+entity — it is the zone resolved in `orders.service.checkout`). `sort()` already
+injects `REPO.ORDER` (`this.orderRepo`). For the create-batch fallback:
+1. `const item = await this.orderItemRepo.findById(dto.orderItemId)` (already
+   fetched at the top of `sort`).
+2. `const order = await this.orderRepo.findById(item.orderId)`.
+3. `const zoneId = order?.deliveryZoneId ?? null;`
+4. `const warehouseId = 'wh_kin';` — the single seeded Kinshasa warehouse
+   (consistent with `cod-reconciliation.service.ts:46` which uses the same
+   constant default for the mock). Document this as a P10 carry: live mode must
+   resolve the operator's warehouse from the authenticated warehouse user, not a
+   hardcoded `'wh_kin'`. (Add this one line to the build-note carry-forward
+   list; do NOT change `wh_kin` here.)
+5. Create the building batch via `this.batchRepo.create({...})` with the SAME
+   shape `createBatch()` uses (warehouseId, zoneId, direction:null, riderId:null,
+   status:'building', dispatchedAt:null) and DO auto-assign a rider via
+   `this.riderAssignment.autoAssignBatch(batch)` (mirror `createBatch` so the
+   fallback batch is dispatch-ready). Use the returned (rider-assigned) batch's
+   `id` as `targetBatchId`.
+
+**Exact rewrite of `sort()` (current lines 103–144).**
+
+BEFORE (current, lines 103–144):
+```ts
+  async sort(actorId: string, dto: { orderItemId: string; batchId?: string }) {
+    const item = await this.orderItemRepo.findById(dto.orderItemId);
+    if (!item) throw new AppError('ORDER.NOT_FOUND', 404);
+
+    await this.orderEngine.transition(dto.orderItemId, 'SORT', { actorId });
+
+    // Find existing delivery task for this item
+    const tasks = await this.taskRepo.findByOrderItemId(dto.orderItemId);
+    let deliveryTask = tasks.find((t) => t.type === 'delivery') ?? null;
+
+    // Determine which batch to attach to
+    let targetBatchId: string | null = dto.batchId ?? null;
+    if (!targetBatchId) {
+      // Find an open building batch
+      const buildingBatches = await this.batchRepo.findByStatus('building');
+      if (buildingBatches.length > 0) {
+        targetBatchId = buildingBatches[0].id;
+      }
+    }
+
+    if (deliveryTask) {
+      if (targetBatchId) {
+        await this.taskRepo.update(deliveryTask.id, { batchId: targetBatchId } as never);
+      }
+    } else {
+      // Create a new delivery task
+      await this.taskRepo.create({
+        type: 'delivery',
+        orderItemId: dto.orderItemId,
+        batchId: targetBatchId,
+        riderId: null,
+        status: 'assigned',
+        sequenceNo: null,
+        proof: null,
+        failReason: null,
+        attempts: 0,
+        assignedAt: null,
+      } as never);
+    }
+
+    return (await this.orderItemRepo.findById(dto.orderItemId))!;
+  }
+```
+
+AFTER (replace the whole method body with exactly this):
+```ts
+  async sort(actorId: string, dto: { orderItemId: string; batchId?: string }) {
+    const item = await this.orderItemRepo.findById(dto.orderItemId);
+    if (!item) throw new AppError('ORDER.NOT_FOUND', 404);
+
+    // Item-status transition. A fresh item arrives AT_WAREHOUSE → SORT → SORTED.
+    // A RESCHEDULED item is ALREADY SORTED (FAILED_DELIVERY → RESCHEDULE → SORTED
+    // happened in reschedule()); re-running SORT would be an illegal transition.
+    // For the rescheduled case we skip the transition and only re-attach the task.
+    const isReSort = item.itemStatus === 'SORTED';
+    if (!isReSort) {
+      await this.orderEngine.transition(dto.orderItemId, 'SORT', { actorId });
+    }
+
+    // Find existing delivery task for this item.
+    const tasks = await this.taskRepo.findByOrderItemId(dto.orderItemId);
+    const deliveryTask = tasks.find((t) => t.type === 'delivery') ?? null;
+
+    // Resolve the target batch:
+    //   1. explicit dto.batchId, else
+    //   2. first open 'building' batch, else
+    //   3. create a building batch for the item's delivery zone (§2.5.3) so the
+    //      task is never orphaned (finding 4).
+    let targetBatchId: string | null = dto.batchId ?? null;
+    if (!targetBatchId) {
+      const buildingBatches = await this.batchRepo.findByStatus('building');
+      if (buildingBatches.length > 0) {
+        targetBatchId = buildingBatches[0].id;
+      } else {
+        const order = await this.orderRepo.findById(item.orderId);
+        const zoneId = order?.deliveryZoneId ?? null;
+        const created = await this.batchRepo.create({
+          warehouseId: 'wh_kin', // P10 carry: resolve from authenticated warehouse user in live mode
+          zoneId,
+          direction: null,
+          riderId: null,
+          status: 'building',
+          dispatchedAt: null,
+        } as never);
+        const assigned = await this.riderAssignment.autoAssignBatch(created);
+        targetBatchId = assigned.id;
+      }
+    }
+
+    if (deliveryTask) {
+      // Re-attach (covers both fresh-but-task-exists and the rescheduled case):
+      // restore batch link AND reset the task to a dispatchable 'assigned' state.
+      await this.taskRepo.update(deliveryTask.id, {
+        batchId: targetBatchId,
+        status: 'assigned',
+      } as never);
+    } else {
+      await this.taskRepo.create({
+        type: 'delivery',
+        orderItemId: dto.orderItemId,
+        batchId: targetBatchId,
+        riderId: null,
+        status: 'assigned',
+        sequenceNo: null,
+        proof: null,
+        failReason: null,
+        attempts: 0,
+        assignedAt: null,
+      } as never);
+    }
+
+    return (await this.orderItemRepo.findById(dto.orderItemId))!;
+  }
+```
+
+**Notes on the AFTER:**
+- `order?.deliveryZoneId` — CONFIRMED present on the `Order` entity at
+  `apps/api/src/datasource/interfaces/order.repository.interface.ts:15`
+  (`deliveryZoneId: string | null`). Use exactly this name; no verification
+  needed.
+- The re-attach branch now ALSO resets `status: 'assigned'`. This is required so
+  that after a fail (`status:'failed'`) → reschedule (`status:'assigned'`,
+  detach) → re-sort, the task is a clean `assigned` task that `dispatch()` will
+  pick up and set to `out_for_delivery`. (`reschedule()` already sets
+  `status:'assigned'`; this line is harmless reinforcement and also covers a
+  task that is re-sorted while still `failed` if ordering ever changes.)
+- `dispatch()` is UNCHANGED. It already (a) filters by `findByBatchId`, (b) skips
+  the `building→dispatched` guard correctly per-batch, and (c) does NOT reset
+  `attempts`, so attempts accumulate across delivery attempts and `MAX_ATTEMPTS`
+  becomes reachable. Do NOT touch `dispatch()`, `reschedule()`, or `failTask()`.
+
+**Why this reaches `MAX_ATTEMPTS → ON_HOLD`:** with `max_delivery_attempts=3`,
+the loop is: fail#1 (attempts=1) → reschedule (1<3 → SORTED, detach) → sort
+(re-attach, no transition) → dispatch (OUT_FOR_DELIVERY) → fail#2 (attempts=2) →
+reschedule (2<3 → SORTED) → sort → dispatch → fail#3 (attempts=3) → reschedule
+(3>=3 → `MAX_ATTEMPTS` → ON_HOLD). Proven by the FU4 test extension.
+
+**Contracts exposed/changed:** none — `sort()` signature unchanged, response
+unchanged (`OrderItemDto`). Internal behaviour only.
+
+**Commit:** `fix(api): re-batch path for rescheduled SORTED items + create-batch fallback in warehouse.sort (P3 fix round 2, F1/F4)`
+
+---
+
+### FU2 — Persist & surface COD `codAmountCollected` (finding 2)
+
+**Decision (where to store):** persist on the `payment` row as a new field
+`codAmountCollected: number | null`. Rationale: `cod_summary` and the future
+reconcile variance both already key off the `payment` row (provider, amount,
+collectedByRiderId, codReconciledAt) — co-locating the collected amount there
+keeps the reconcile audit trail on one entity. (Storing on the task proof would
+force `codSummary` to join task→item→payment AND read proof; the payment is the
+canonical money record.)
+
+**File 1 — `apps/api/src/datasource/interfaces/payment.repository.interface.ts`**
+(current `Payment` interface lines 3–17). Add ONE field after
+`codRemittanceId: string | null;` (line 15):
+
+BEFORE (lines 14–16):
+```ts
+  codReconciledAt: string | null;
+  codRemittanceId: string | null;
+  createdAt: string;
+```
+AFTER:
+```ts
+  codReconciledAt: string | null;
+  codRemittanceId: string | null;
+  codAmountCollected: number | null;
+  createdAt: string;
+```
+
+**File 2 — `apps/api/src/domains/rider/rider.service.ts`** (`capturePod`, COD
+branch, current lines 149–156).
+
+BEFORE (lines 149–156):
+```ts
+    const payment = await this.paymentRepo.findByOrderId(item.orderId);
+    if (payment && payment.provider === 'cod') {
+      await this.paymentRepo.update(payment.id, {
+        collectedByRiderId: riderId,
+        codCollectedAt: new Date().toISOString(),
+      } as never);
+      // Note: codAmountCollected variance is stored; do NOT block POD for variance (§6)
+    }
+```
+AFTER:
+```ts
+    const payment = await this.paymentRepo.findByOrderId(item.orderId);
+    if (payment && payment.provider === 'cod') {
+      await this.paymentRepo.update(payment.id, {
+        collectedByRiderId: riderId,
+        codCollectedAt: new Date().toISOString(),
+        // Persist rider-collected amount; default to full payment.amount when the
+        // rider omits it (door-collected the exact due). Variance vs amount is
+        // computed later at remittance reconcile — POD is never blocked (§6).
+        codAmountCollected: dto.codAmountCollected ?? payment.amount,
+      } as never);
+    }
+```
+
+**File 3 — `apps/api/src/domains/rider/rider.service.ts`** (`codSummary`, current
+lines 290–295). Surface the persisted amount instead of hardcoded `null`.
+
+BEFORE (lines 290–295):
+```ts
+      deliveries.push({
+        taskId: t.id,
+        orderItemId: t.orderItemId,
+        amountExpected: payment.amount,
+        amountCollected: null, // variance stored at remittance-reconcile time
+      });
+```
+AFTER:
+```ts
+      deliveries.push({
+        taskId: t.id,
+        orderItemId: t.orderItemId,
+        amountExpected: payment.amount,
+        amountCollected: payment.codAmountCollected,
+      });
+```
+
+**File 4 — `mock-data/payments.json`.** Add `"codAmountCollected": null` to
+EVERY existing payment row (so seeded rows match the new field shape). Read the
+file first; for each object insert the key after `"codRemittanceId"` (or, if the
+seeded rows omit the COD fields entirely, after `"status"`). If the file is
+`[]` (no seeded payments), no change. Keep all other field values verbatim.
+
+**Schema note (build-note carry-forward, P10):** live SQL must add
+`payments.cod_amount_collected DECIMAL(12,2) NULL` alongside the existing COD
+columns (§5.3 already records `collectedByRiderId`/`codReconciledAt`/
+`codRemittanceId`). Mock behaviour above is the correct semantics.
+
+**`CodSummaryDelivery.amountCollected` DTO type** is already `number | null`
+(`packages/contracts/src/dto/rider.dto.ts:63`) — NO contract change. `PodReq`
+already accepts `codAmountCollected` (line 33) — NO change.
+
+**Commit:** `fix(api): persist rider-collected COD amount on payment + surface in cod/summary (P3 fix round 2, F2)`
+
+---
+
+### FU3 — `deriveHeadline` REFUNDED / PARTIALLY_REFUNDED branch (finding 3)
+
+**File:** `apps/api/src/engine/state-machine.ts` (`deriveHeadline`, current
+lines 79–99). This is the ONLY change for this finding (the
+`order-engine.service.ts` wrapper delegates to this function unchanged).
+
+**Exact semantics to implement (decision):**
+- All items terminal and at least one `REFUNDED`:
+  - every non-CANCELLED item is `REFUNDED` → `REFUNDED` (fully refunded;
+    distinct from `CANCELLED`).
+- Mix of `REFUNDED` with one or more NON-terminal / `DELIVERED` items present
+  (i.e. some refunded, some not) → `PARTIALLY_REFUNDED`.
+- All items `CANCELLED` (no REFUNDED) → `CANCELLED` (unchanged).
+- Existing DELIVERED / OUT_FOR_DELIVERY / min-ordinal logic preserved for orders
+  with no REFUNDED item.
+
+**Precise rule ordering** (REFUNDED handling MUST come before the
+CANCELLED-collapse and before the all-DELIVERED short-circuit, because a
+`[DELIVERED, REFUNDED]` order must NOT be reported as `DELIVERED`):
+
+BEFORE (lines 79–99):
+```ts
+export function deriveHeadline(itemStatuses: string[]): { status: OrderStatus; partial: boolean } {
+  if (itemStatuses.length === 0) return { status: 'PENDING_PAYMENT', partial: false };
+  if (itemStatuses.every((s) => s === 'DELIVERED')) return { status: 'DELIVERED', partial: false };
+  if (itemStatuses.every((s) => s === 'CANCELLED' || s === 'REFUNDED')) return { status: 'CANCELLED', partial: false };
+  if (itemStatuses.some((s) => s === 'OUT_FOR_DELIVERY')) {
+    const activeStatuses = new Set(itemStatuses.filter((s) => s !== 'CANCELLED' && s !== 'REFUNDED'));
+    const partial = activeStatuses.size > 1;
+    return { status: 'OUT_FOR_DELIVERY', partial };
+  }
+  const active = itemStatuses.filter((s) => s !== 'CANCELLED' && s !== 'REFUNDED');
+  if (active.length === 0) return { status: 'CANCELLED', partial: false };
+
+  const activeStatuses = new Set(active);
+  const min = active.reduce((a, b) => (ORDINAL[a] ?? 99) <= (ORDINAL[b] ?? 99) ? a : b);
+  const status = min as OrderStatus;
+
+  const partial = activeStatuses.size > 1 &&
+    (status === 'OUT_FOR_DELIVERY' || status === 'DELIVERED' || status === 'PARTIALLY_REFUNDED');
+
+  return { status, partial };
+}
+```
+
+AFTER (replace the whole function body with exactly this):
+```ts
+export function deriveHeadline(itemStatuses: string[]): { status: OrderStatus; partial: boolean } {
+  if (itemStatuses.length === 0) return { status: 'PENDING_PAYMENT', partial: false };
+
+  // --- REFUNDED-aware branch (must precede the DELIVERED short-circuit and the
+  // CANCELLED-collapse). A refunded order is semantically distinct from a
+  // pre-fulfilment cancellation. ---
+  const hasRefunded = itemStatuses.some((s) => s === 'REFUNDED');
+  if (hasRefunded) {
+    // Items that are neither REFUNDED nor CANCELLED are "still-live" lines.
+    const nonRefundedNonCancelled = itemStatuses.filter(
+      (s) => s !== 'REFUNDED' && s !== 'CANCELLED',
+    );
+    if (nonRefundedNonCancelled.length === 0) {
+      // Every non-cancelled item is refunded → fully refunded.
+      return { status: 'REFUNDED', partial: false };
+    }
+    // Some refunded, some still-live → partially refunded.
+    return { status: 'PARTIALLY_REFUNDED', partial: true };
+  }
+
+  if (itemStatuses.every((s) => s === 'DELIVERED')) return { status: 'DELIVERED', partial: false };
+  if (itemStatuses.every((s) => s === 'CANCELLED')) return { status: 'CANCELLED', partial: false };
+  if (itemStatuses.some((s) => s === 'OUT_FOR_DELIVERY')) {
+    const activeStatuses = new Set(itemStatuses.filter((s) => s !== 'CANCELLED'));
+    const partial = activeStatuses.size > 1;
+    return { status: 'OUT_FOR_DELIVERY', partial };
+  }
+  const active = itemStatuses.filter((s) => s !== 'CANCELLED');
+  if (active.length === 0) return { status: 'CANCELLED', partial: false };
+
+  const activeStatuses = new Set(active);
+  const min = active.reduce((a, b) => (ORDINAL[a] ?? 99) <= (ORDINAL[b] ?? 99) ? a : b);
+  const status = min as OrderStatus;
+
+  const partial = activeStatuses.size > 1 &&
+    (status === 'OUT_FOR_DELIVERY' || status === 'DELIVERED');
+
+  return { status, partial };
+}
+```
+
+**Changes explained (so the dev makes no judgement calls):**
+1. Added the `hasRefunded` block at the top (after the empty short-circuit).
+   Full refund → `REFUNDED`; partial → `PARTIALLY_REFUNDED` with `partial:true`.
+2. Removed `REFUNDED` from the `.filter(... !== 'REFUNDED' ...)` exclusions in
+   the three downstream branches (the all-CANCELLED check, the OUT_FOR_DELIVERY
+   active set, the min-ordinal active set) — once we reach those branches there
+   is provably no REFUNDED item left (the `hasRefunded` block returned early), so
+   filtering REFUNDED is dead code; dropping it keeps the logic honest and avoids
+   the old `[CANCELLED, REFUNDED] → CANCELLED` collapse path.
+3. `every(... === 'CANCELLED' || === 'REFUNDED')` became `every(... ===
+   'CANCELLED')` for the same reason.
+4. Removed `'PARTIALLY_REFUNDED'` from the final `partial` predicate — that
+   status now returns early from the `hasRefunded` block with its own
+   `partial:true`, so the tail predicate never sees it. (Leaving it would be
+   harmless dead code; remove it for clarity.)
+
+**ORDINAL map:** unchanged. `REFUNDED`/`PARTIALLY_REFUNDED` are never reached by
+the min-ordinal reducer now, so they need no ORDINAL entry.
+
+**Enum / locale:** NONE. `PARTIALLY_REFUNDED` and `REFUNDED` already exist in
+`ORDER_STATUS` and both `enums.json` locales (verified — see header note).
+
+**Caller impact:** `recomputeHeadline` persists `head.status`; `orders.service
+.toDto` reads `head.status`/`head.partial`. Both already handle any
+`OrderStatus` value — no caller change.
+
+**Commit:** `fix(api): deriveHeadline emits REFUNDED / PARTIALLY_REFUNDED instead of collapsing to CANCELLED/DELIVERED (P3 fix round 2, F3)`
+
+---
+
+### FU4 — Test extensions proving every gap QA found is now covered
+
+**File A — `apps/api/test/unit/order-engine.spec.ts`** (`deriveHeadline()`
+describe block). APPEND the following `it()` cases inside the existing
+`describe('deriveHeadline() — partial flag', ...)` block, after the last
+existing case (currently the `partial=true for PARTIALLY_REFUNDED…` case at
+lines 366–374). Add EXACTLY these five cases:
+
+```ts
+    it('returns REFUNDED (not CANCELLED) when the only non-cancelled item is REFUNDED', () => {
+      const result = deriveHeadline(['REFUNDED']);
+      expect(result.status).toBe('REFUNDED');
+      expect(result.partial).toBe(false);
+    });
+
+    it('returns REFUNDED when every non-cancelled item is REFUNDED (mix with CANCELLED)', () => {
+      const result = deriveHeadline(['REFUNDED', 'CANCELLED']);
+      expect(result.status).toBe('REFUNDED');
+      expect(result.partial).toBe(false);
+    });
+
+    it('returns PARTIALLY_REFUNDED for [DELIVERED, REFUNDED]', () => {
+      const result = deriveHeadline(['DELIVERED', 'REFUNDED']);
+      expect(result.status).toBe('PARTIALLY_REFUNDED');
+      expect(result.partial).toBe(true);
+    });
+
+    it('returns PARTIALLY_REFUNDED when one of several live items is refunded', () => {
+      const result = deriveHeadline(['REFUNDED', 'OUT_FOR_DELIVERY', 'SORTED']);
+      expect(result.status).toBe('PARTIALLY_REFUNDED');
+      expect(result.partial).toBe(true);
+    });
+
+    it('still returns CANCELLED when all items are CANCELLED (no REFUNDED)', () => {
+      const result = deriveHeadline(['CANCELLED', 'CANCELLED']);
+      expect(result.status).toBe('CANCELLED');
+      expect(result.partial).toBe(false);
+    });
+```
+
+> NOTE: the EXISTING case at lines 348–352 (`'returns CANCELLED when all items
+> are CANCELLED or REFUNDED'`, asserting `['CANCELLED','REFUNDED','CANCELLED'] →
+> CANCELLED`) is now WRONG under the new rule (that input has a REFUNDED item →
+> must be `REFUNDED`). **Edit that existing case in place:**
+> - rename the title to `'returns REFUNDED when items are CANCELLED + REFUNDED'`
+> - change the input to keep the REFUNDED + CANCELLED mix and assert `REFUNDED`:
+>   ```ts
+>     it('returns REFUNDED when items are CANCELLED + REFUNDED', () => {
+>       const result = deriveHeadline(['CANCELLED', 'REFUNDED', 'CANCELLED']);
+>       expect(result.status).toBe('REFUNDED');
+>       expect(result.partial).toBe(false);
+>     });
+>   ```
+> This avoids a duplicate-with-the-new-case and removes the stale assertion.
+> Net new `it()` in this block: +5 added − 0 removed (one edited in place) = **+5**.
+
+Also extend the **legal-transitions** coverage is already complete; NO change to
+`LEGAL_CASES`/`ILLEGAL_CASES`.
+
+**File B — `apps/api/test/contract/fulfilment.contract.spec.ts`**, Step 8
+(`describe('Step 8: failed delivery → reschedule → SORTED', ...)`).
+
+**(B1) Drive the full re-dispatch + MAX_ATTEMPTS loop (finding 1).** After the
+existing `it('warehouse reschedules → item SORTED, order SORTED', ...)` (ends at
+line 699), APPEND these `it()` cases INSIDE the same Step-8 `describe` block
+(before its closing `});` at line 700). They reuse the `describe`-scoped
+`failOrderId`, `failOrderItemId`, `failBatchId2`, `failDeliveryTaskId`. Add EXACTLY:
+
+```ts
+    it('after reschedule, warehouse re-sorts the SORTED item (no batchId) → new batch auto-created, task re-attached', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/warehouse/sort')
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .send({ orderItemId: failOrderItemId });
+      expect(res.status).toBe(200);
+      expect(res.body.data.itemStatus).toBe('SORTED');
+
+      // The delivery task is re-attached to a building batch (batchId not null).
+      const tasksRes = await request(app.getHttpServer())
+        .get('/rider/tasks')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      const task = (tasksRes.body.data as Array<{ id: string; type: string; orderItemId: string; batchId: string | null }>)
+        .find((t) => t.type === 'delivery' && t.orderItemId === failOrderItemId);
+      expect(task).toBeDefined();
+      expect(task!.batchId).toBeTruthy();
+      failDeliveryTaskId = task!.id;
+    });
+
+    it('re-dispatch the re-attached task → item OUT_FOR_DELIVERY again (2nd attempt)', async () => {
+      const tasksRes = await request(app.getHttpServer())
+        .get('/rider/tasks')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      const task = (tasksRes.body.data as Array<{ id: string; type: string; orderItemId: string; batchId: string | null }>)
+        .find((t) => t.type === 'delivery' && t.orderItemId === failOrderItemId);
+      const batchId = task!.batchId as string;
+
+      const res = await request(app.getHttpServer())
+        .post(`/warehouse/batches/${batchId}/dispatch`)
+        .set('Authorization', `Bearer ${warehouseToken}`);
+      expect(res.status).toBe(200);
+
+      const orderRes = await request(app.getHttpServer())
+        .get(`/orders/${failOrderId}`)
+        .set('Authorization', `Bearer ${buyerToken}`);
+      expect(orderRes.body.data.status).toBe('OUT_FOR_DELIVERY');
+    });
+
+    it('drives fail → reschedule → re-sort → re-dispatch until MAX_ATTEMPTS → ON_HOLD', async () => {
+      // max_delivery_attempts = 3 (seeded). One fail already occurred (attempts=1)
+      // and the 2nd dispatch is live above. Fail #2, reschedule, re-sort,
+      // re-dispatch, then fail #3 → reschedule must hit MAX_ATTEMPTS → ON_HOLD.
+      const refetchDeliveryTaskId = async (): Promise<string> => {
+        const r = await request(app.getHttpServer())
+          .get('/rider/tasks')
+          .set('Authorization', `Bearer ${rider2Token}`);
+        const t = (r.body.data as Array<{ id: string; type: string; orderItemId: string }>)
+          .find((x) => x.type === 'delivery' && x.orderItemId === failOrderItemId);
+        return t!.id;
+      };
+
+      // Fail #2
+      let tid = await refetchDeliveryTaskId();
+      await request(app.getHttpServer())
+        .post(`/rider/tasks/${tid}/fail`)
+        .set('Authorization', `Bearer ${rider2Token}`)
+        .send({ reason: 'Buyer not home (2)' })
+        .expect(200);
+
+      // Reschedule (attempts=2 < 3) → SORTED
+      await request(app.getHttpServer())
+        .post(`/warehouse/tasks/${tid}/reschedule`)
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .expect(200);
+
+      // Re-sort (no batchId) → re-attach, then re-dispatch
+      await request(app.getHttpServer())
+        .post('/warehouse/sort')
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .send({ orderItemId: failOrderItemId })
+        .expect(200);
+      const tasksRes2 = await request(app.getHttpServer())
+        .get('/rider/tasks')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      const task2 = (tasksRes2.body.data as Array<{ type: string; orderItemId: string; batchId: string | null }>)
+        .find((t) => t.type === 'delivery' && t.orderItemId === failOrderItemId);
+      await request(app.getHttpServer())
+        .post(`/warehouse/batches/${task2!.batchId}/dispatch`)
+        .set('Authorization', `Bearer ${warehouseToken}`)
+        .expect(200);
+
+      // Fail #3 (attempts becomes 3)
+      tid = await refetchDeliveryTaskId();
+      await request(app.getHttpServer())
+        .post(`/rider/tasks/${tid}/fail`)
+        .set('Authorization', `Bearer ${rider2Token}`)
+        .send({ reason: 'Buyer not home (3)' })
+        .expect(200);
+
+      // Reschedule with attempts >= max → MAX_ATTEMPTS → ON_HOLD
+      const reschedRes = await request(app.getHttpServer())
+        .post(`/warehouse/tasks/${tid}/reschedule`)
+        .set('Authorization', `Bearer ${warehouseToken}`);
+      expect(reschedRes.status).toBe(200);
+
+      const orderRes = await request(app.getHttpServer())
+        .get(`/orders/${failOrderId}`)
+        .set('Authorization', `Bearer ${buyerToken}`);
+      expect(orderRes.body.data.status).toBe('ON_HOLD');
+    });
+```
+
+> IMPLEMENTATION NOTE for the dev: the `attempts` counter lives on the delivery
+> TASK and increments in `failTask`. Each reschedule keeps the SAME task row
+> (it does not create a new task; `sort` re-attaches the existing one), so
+> `attempts` accumulates across the loop — this is what makes attempt #3 trip
+> `MAX_ATTEMPTS`. If at runtime a fresh task is created instead of re-attached
+> (it must NOT be, given FU1), the loop would never converge — that would signal
+> the FU1 re-attach branch is wrong; return to the architect.
+
+**(B2) Assert COD collected amount surfaces (finding 2).** In Step 7, the
+existing case `it('/rider/cod/summary shows COD amount for rider2', ...)` (lines
+524–530) only checks `amountExpected` is a number. REPLACE its body assertions
+to also assert `amountCollected` equals the POD-sent `49.99`:
+
+BEFORE (lines 524–530):
+```ts
+    it('/rider/cod/summary shows COD amount for rider2', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/rider/cod/summary')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      expect(res.status).toBe(200);
+      expect(typeof res.body.data.amountExpected).toBe('number');
+    });
+```
+AFTER:
+```ts
+    it('/rider/cod/summary shows COD amount collected (49.99) for rider2', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/rider/cod/summary')
+        .set('Authorization', `Bearer ${rider2Token}`);
+      expect(res.status).toBe(200);
+      expect(typeof res.body.data.amountExpected).toBe('number');
+      const codDelivery = (res.body.data.deliveries as Array<{ orderItemId: string | null; amountCollected: number | null }>)
+        .find((d) => d.orderItemId === codOrderItemId);
+      expect(codDelivery).toBeDefined();
+      expect(codDelivery!.amountCollected).toBe(49.99);
+    });
+```
+(`codOrderItemId` is already a `describe`-scoped variable in Step 7 — line 402.)
+
+**(B3) Assert PARTIALLY_REFUNDED / REFUNDED headline (finding 3).** Step 6's
+single-item return order goes fully REFUNDED. The existing case
+`it('order item is now REFUNDED', ...)` (lines 385–396) asserts the ITEM status.
+APPEND one case immediately after it (inside the Step-6 `describe`, before its
+closing `});`) asserting the ORDER headline is now `REFUNDED` (the fully-refunded
+single-item case — previously wrongly `CANCELLED`):
+
+```ts
+    it('order headline is REFUNDED (not CANCELLED) after full refund', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/orders/${orderId}`)
+        .set('Authorization', `Bearer ${buyerToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe('REFUNDED');
+    });
+```
+(`orderId` is the top-level happy-path order var used through Steps 1–6.)
+
+> The contract suite does not currently build a MIXED multi-item single-order
+> partial-refund scenario, and constructing one would require a multi-item
+> single-seller order through the full chain (heavy). The `PARTIALLY_REFUNDED`
+> emission is fully proven by the FU4 unit cases (File A) which test
+> `deriveHeadline` directly with `[DELIVERED, REFUNDED]` and
+> `[REFUNDED, OUT_FOR_DELIVERY, SORTED]`. The contract layer proves the
+> fully-refunded headline end-to-end (this case). This split is intentional and
+> sufficient — do NOT add a multi-item partial order to the contract spec.
+
+**Commit:** `test(api): cover reschedule→re-dispatch→MAX_ATTEMPTS, COD amountCollected, REFUNDED/PARTIALLY_REFUNDED headline (P3 fix round 2, F1/F2/F3)`
+
+---
+
+### Verification (required, run on the fix branch before returning)
+
+1. **Unit + contract suite:**
+   `npm test --workspace apps/api`.
+   - Baseline was **157**. New cases: File A unit spec **+5** net `it()`
+     (5 added, 1 edited in place); File B contract spec **+4** net `it()`
+     (B1 adds 3, B2 edits 1 in place, B3 adds 1) → **+4**.
+   - **Expected new total: 157 + 5 + 4 = 166 tests, 11 suites, 0 fail.**
+   - (If a count differs by ±1 because Jest counts an `it.each` row block
+     differently, the load-bearing assertion is **0 failures** and the four new
+     behavioural assertions present. The `it()`-count target is 166.)
+2. **Typecheck:** `npm run typecheck` → EXIT 0. (New `Payment.codAmountCollected`
+   field must compile across `rider.service.ts`, `cod-reconciliation.service.ts`,
+   and any other `Payment` consumer — grep `payment.codAmountCollected` and the
+   `paymentRepo.update` call sites if it errors.)
+3. **i18n completeness:** `node scripts/i18n-check.mjs` → PASSED (still 46 codes
+   FR+EN — this round adds NO codes/keys; the check must remain green and
+   unchanged).
+4. **Engine-routing grep (regression guard):** zero direct
+   `orderItemRepo.update({ itemStatus })` outside `order-engine.service.ts`
+   (FU1 adds NO direct item-status write — it only skips a transition and writes
+   the TASK row).
+5. **The four QA repros must now pass (manual or via the new tests):**
+   - **F1:** fail → reschedule → re-sort (no batchId) → re-dispatch →
+     OUT_FOR_DELIVERY; repeat to attempt 3 → reschedule → **ON_HOLD** (not stuck
+     at SORTED). Proven by FU4 B1.
+   - **F4:** `POST /warehouse/sort` with no `batchId` and no building batch →
+     task gets a non-null `batchId` (a building batch is created), not orphaned.
+     Proven by FU4 B1 first case (`task.batchId` truthy).
+   - **F2:** POD `codAmountCollected: 49.99` → `GET /rider/cod/summary`
+     `deliveries[].amountCollected === 49.99`. Proven by FU4 B2.
+   - **F3:** fully-refunded single-item order → `GET /orders/:id`
+     `status === 'REFUNDED'` (not `CANCELLED`); `deriveHeadline([DELIVERED,
+     REFUNDED]) → PARTIALLY_REFUNDED`. Proven by FU4 B3 + File A.
+
+### Work units (this round) — tiers
+
+| Unit | Title | Files | Dep | Tier |
+|---|---|---|---|---|
+| FU1 | Re-batch path + create-batch fallback in `warehouse.sort` (F1, F4) | `warehouse.service.ts` | — | senior |
+| FU2 | Persist + surface COD `codAmountCollected` (F2) | `payment.repository.interface.ts`, `rider.service.ts`, `mock-data/payments.json` | — | senior |
+| FU3 | `deriveHeadline` REFUNDED/PARTIALLY_REFUNDED branch (F3) | `state-machine.ts` | — | senior |
+| FU4 | Test extensions (unit + contract) | `test/unit/order-engine.spec.ts`, `test/contract/fulfilment.contract.spec.ts` | FU1, FU2, FU3 | senior (assertions depend on F1/F2/F3 behaviour, not pure boilerplate) |
+
+**Concurrency:** ONE senior developer, sequential FU1→FU2→FU3→FU4 (FU4 last;
+its assertions depend on all three behavioural fixes). Branch off
+`feat/somba-build` @ `1bca9ef`. Four commits (one per FU). One build note:
+`docs/agents/builds/somba-p3-fulfilment-FIX2.md`. On green, return to the
+architect for re-verify → re-QA.
+
+### To the developer
+Implement EXACTLY as specified above — every before/after block, field name,
+and assertion is pinned (including `Order.deliveryZoneId`, confirmed at
+`order.repository.interface.ts:15`). Make no decisions. If any cited line ref
+has drifted from HEAD `1bca9ef`, STOP and return to the architect.

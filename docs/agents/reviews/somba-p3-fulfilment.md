@@ -4,7 +4,7 @@ project: somba
 phase: 3
 mode: SCRATCH
 owner: architect
-status: READY_FOR_QA        # full phase verification (U1-U8) PASS — 2026-06-08
+status: QA_REPORTED        # QA deep review — 3 MAJOR, 1 MINOR (2026-06-08)
 fix_round: 1
 updated: 2026-06-08
 ---
@@ -299,3 +299,176 @@ correct to defer; mock behaviour is correct):**
 Status flipped **READY_FOR_QA**. Route to qa-specialist for the P3 fulfilment
 module (`qa_cadence: per_module`). N1 + carry-forwards 1-3 are tracked here, not
 QA-blocking.
+
+---
+
+## QA review
+
+**Verdict:** QA_REPORTED
+**Build round reviewed:** initial (full P3, U1-U8 merged @ `1bca9ef`)
+**How it was verified:** Booted the API in mock mode on PORT 3000 (`npm run
+dev:api`, port owned + released). Logged in all roles from seeded users
+(`aline@example.cd` buyer, `seller@example.cd`/`seller2@example.cd` sellers,
+`rider@example.cd` offline rider1, `rider2@example.cd` online rider2,
+`wh@example.cd` warehouse, `admin@somba.cd` super_admin, `sub@example.cd`
+sub_admin; all password `Passw0rd!`). Exercised end-to-end with live curl:
+stripe pay → fan-out (headline parity POST /payments vs GET /orders/:id) →
+seller ready → zone auto-assign (rider2 online, rider1 skipped) → pickup leg
+(accept/collected/at_warehouse) → warehouse receive/sort/batch/dispatch →
+POD (otp/photo/signature, INVALID_POD 422) → DELIVERED + rider/seller accruals
+→ returns request (window + duplicate CONFLICT) → admin approve → warehouse
+disposition → REFUNDED + refund row; full COD branch (pending_cod → POD with
+codAmountCollected → cod/summary → remittance create → zero-variance reconcile
+→ captured + re-reconcile 409 ALREADY_RECONCILED; separate disputed
+non-zero-variance path → disputed, no gating); seller flag-unavailable →
+CANCELLED + stock restore + headline recompute; warehouse exception → ON_HOLD;
+failed delivery → FAILED_DELIVERY → reschedule → SORTED; admin override; RBAC
+at every boundary (wrong role/cap → RBAC.FORBIDDEN 403, cross-seller/cross-rider
+ownership → RBAC.FORBIDDEN / FULFILMENT.TASK_NOT_YOURS, no token → 401);
+validation (bad enum → VALIDATION.FAILED); idempotency (POD replay no double
+accrual). Re-ran on the canonical tree: `npm test --workspace apps/api` →
+**157/157, 11 suites**; `npm run typecheck` → EXIT 0; `node scripts/i18n-check.mjs`
+→ PASSED (46 codes FR+EN). Engine-routing grep → zero direct
+`orderItemRepo.update({itemStatus})` outside `order-engine.service.ts`.
+
+The known carry-items were observed and are NOT re-reported as findings: N1
+(admin override returns bare `OrderItem` not `OrderDto` — confirmed, keys are
+item fields; deferred to P9); the two P10 carry-forwards (returns window uses
+`item.createdAt` proxy; `codGated` flip scope flips all gated rows).
+
+### Findings (all of them, every severity)
+
+1. **[MAJOR] Reschedule → re-delivery is a dead end; MAX_ATTEMPTS is unreachable**
+   - **Where:** `apps/api/src/domains/warehouse/warehouse.service.ts:249-277`
+     (`reschedule`) + `:103-144` (`sort`) + `:173-221` (`dispatch`);
+     `apps/api/src/engine/state-machine.ts:53-63` (`SORTED`/`FAILED_DELIVERY`
+     transition rows).
+   - **What:** On reschedule (`attempts < max`), the item goes
+     `FAILED_DELIVERY → SORTED` and the delivery task is updated to
+     `{ batchId: null, status: 'assigned' }` — i.e. detached from its batch.
+     There is no endpoint that re-attaches a detached delivery task to a new
+     batch: `sort` is the only attach path and it first calls
+     `transition(SORT)` which is only legal from `AT_WAREHOUSE`. The item is
+     now `SORTED`, so re-`sort` throws `STATE.ILLEGAL_TRANSITION` (verified
+     live). `dispatch` only processes tasks already linked via
+     `findByBatchId`, so a fresh batch never picks up the orphaned task.
+   - **Why it fails:** Plan §2.7 + §10 require the failed → reschedule → SORTED
+     → (re-dispatch) → second attempt → eventually `MAX_ATTEMPTS → ON_HOLD`
+     loop to be functional. As built, a rescheduled item is permanently stuck
+     at SORTED with a batchless task; it can never reach OUT_FOR_DELIVERY again,
+     so a 2nd/3rd failure (and therefore the `attempts >= max → ON_HOLD` path)
+     can never occur through the normal flow. The U8 contract test stops at
+     "reschedule → SORTED" (test/contract/fulfilment.contract.spec.ts:689) and
+     never re-dispatches, so the dead end was never surfaced.
+   - **Root cause:** Missing re-batch path for an already-SORTED item.
+     `sort`'s attach logic is gated behind the `SORT` transition, which assumes
+     the item arrives fresh from `AT_WAREHOUSE`; the reschedule path produces a
+     `SORTED` item that the attach logic cannot service.
+   - **Recommended fix (for the architect):** Decouple "attach task to batch"
+     from the `SORT` transition. Options: (a) in `sort`, if the item is already
+     `SORTED` (rescheduled), skip the `transition(SORT)` and just (re)attach the
+     delivery task + reset its `status` to `assigned`/`batchId`; or (b) add an
+     explicit re-batch endpoint (e.g. `POST /warehouse/sort` made idempotent
+     for SORTED items, or a dedicated `attach-to-batch`); or (c) have
+     `createBatch`/`dispatch` for a zone auto-pull orphaned SORTED delivery
+     tasks for that zone. Whichever path is chosen, add a contract-test step
+     that drives fail → reschedule → re-dispatch → fail again ×N →
+     `MAX_ATTEMPTS → ON_HOLD` so the loop is proven.
+
+2. **[MAJOR] `codAmountCollected` from POD is silently discarded**
+   - **Where:** `apps/api/src/domains/rider/rider.service.ts:148-156`
+     (`capturePod` COD branch) + `:269-303` (`codSummary`, `amountCollected`
+     hardcoded `null` at :294). DTO accepts it:
+     `packages/contracts/src/dto/rider.dto.ts` (`zPodReq.codAmountCollected`).
+   - **What:** POD accepts `codAmountCollected` but the service only writes
+     `collectedByRiderId` + `codCollectedAt` on the payment; the actual amount
+     the rider collected is never persisted anywhere. `cod/summary` returns
+     `amountCollected: null` for every delivery (verified live: POD sent 19.99,
+     summary shows `amountCollected: null`).
+   - **Why it fails:** Plan §2.6 step 2 ("push the amount into the rider's
+     running COD owed") and §6 ("Accept and store collected amount … record
+     `variance` later at remittance") both require the collected amount to be
+     persisted so reconciliation can compare rider-collected vs cash-remitted.
+     As built, the rider-collected figure is lost, so the variance computed at
+     reconcile (`amountReceived − amountExpected`, where `amountExpected` is the
+     full `payment.amount`) cannot distinguish "rider collected the right amount
+     but remitted short" from "rider under-collected at the door" — the audit
+     trail Δ2 depends on is incomplete.
+   - **Root cause:** The COD branch in `capturePod` drops the `codAmountCollected`
+     field; no column/field on payment or task captures it.
+   - **Recommended fix (for the architect):** Persist `codAmountCollected` on
+     POD — e.g. `payment.codAmountCollected` (or on the delivery task proof) —
+     and surface it in `cod/summary.deliveries[].amountCollected`. Add the
+     schema note for P10 (live column) alongside the existing proof note §5.3.
+     Reconcile can then compare collected vs remitted explicitly.
+
+3. **[MAJOR] `deriveHeadline` never yields `PARTIALLY_REFUNDED`; fully-refunded order reports `CANCELLED`**
+   - **Where:** `apps/api/src/engine/state-machine.ts:79-99` (`deriveHeadline`).
+   - **What:** Two related defects in the headline rule:
+     (a) An order whose items are all `REFUNDED` (or a mix of CANCELLED +
+     REFUNDED) returns headline `CANCELLED` (line 82) — verified live: a
+     single-item order that went DELIVERED → … → REFUNDED reported
+     `order.status = CANCELLED`. (b) A mixed `[DELIVERED, REFUNDED]` order
+     filters REFUNDED out of the active set (line 88) and reports `DELIVERED`,
+     masking the refund entirely. `PARTIALLY_REFUNDED` is referenced only in the
+     `partial`-flag predicate (line 96) but is **never produced** as a `status`
+     for any input, even though it is a valid `ORDER_STATUS`
+     (`packages/contracts/src/enums.ts:44`).
+   - **Why it fails:** Plan §2.8.3 explicitly states the headline "may become
+     `PARTIALLY_REFUNDED` at order level via headline rule". A fully-refunded
+     post-delivery order being reported as `CANCELLED` conflates it with a
+     pre-fulfilment cancellation (different buyer/seller/finance semantics), and
+     a partially-refunded order showing `DELIVERED` hides the refund from the
+     buyer and from P4 finance.
+   - **Root cause:** `deriveHeadline` has no REFUNDED-aware branch; REFUNDED is
+     treated identically to CANCELLED (terminal-ignore) instead of as a distinct
+     refunded/partially-refunded headline.
+   - **Recommended fix (for the architect):** Add REFUNDED handling before the
+     CANCELLED-collapse: if any item is REFUNDED and at least one non-REFUNDED
+     non-CANCELLED item exists → `PARTIALLY_REFUNDED`; if every non-CANCELLED
+     item is REFUNDED → `REFUNDED` (or `PARTIALLY_REFUNDED` if some were
+     CANCELLED). Keep all-CANCELLED → `CANCELLED`. Extend the U8 engine unit
+     spec (`test/unit/order-engine.spec.ts`) with `[DELIVERED, REFUNDED]` and
+     all-`REFUNDED` cases. Note: this is a small, contained engine change, not a
+     redesign.
+
+4. **[MINOR] `sort` with no `batchId` and no open building batch orphans the delivery task**
+   - **Where:** `apps/api/src/domains/warehouse/warehouse.service.ts:113-141`
+     (`sort`).
+   - **What:** When `sort` is called without `batchId` and no `building` batch
+     exists, the code creates a delivery task with `batchId: null` and leaves it
+     orphaned (verified live: sorting before any batch existed produced a task
+     dispatch later reported `taskCount: 0` for). Plan §2.5.3 says "else
+     create/attach to an open building batch for the delivery zone" — the impl
+     does not create a batch when none exists.
+   - **Why it fails:** Plan §2.5.3 deviation; produces a silently-stranded
+     delivery task on a non-canonical (but valid) operator ordering. Low impact
+     because the canonical flow creates the batch first then sorts with
+     `batchId`, but it is a latent foot-gun.
+   - **Root cause:** `sort` falls back to "first building batch" only; no
+     create-batch-for-zone fallback as the plan prescribes.
+   - **Recommended fix (for the architect):** Either implement the
+     create-an-open-building-batch-for-the-delivery-zone fallback per §2.5.3, or
+     (if the canonical flow is intentionally batch-first) make `batchId`
+     required on `sort` and reject the no-batch case with a clear error rather
+     than orphaning the task. This finding also intersects with finding 1's
+     re-batch fix — solve them together.
+
+### Acceptance criteria
+- [x] Seller ready / flag-unavailable (CANCELLED + refund row + stock restore + headline recompute)
+- [x] Zone rider auto-assign (Δ6) — rider2 online picked, rider1 offline skipped — + manual reassign (audited)
+- [x] Rider task status + POD (otp/photo/signature; INVALID_POD 422) + COD collect (collectedByRiderId/codCollectedAt set) — **but** collected amount not persisted (finding 2)
+- [x] Warehouse receive (clean + exception → ON_HOLD) / sort / batch / dispatch (→ OUT_FOR_DELIVERY + buyer notify)
+- [ ] Failed-delivery + reschedule + max-attempts — fail→FAILED_DELIVERY and reschedule→SORTED work, but **re-dispatch and MAX_ATTEMPTS are unreachable** (finding 1)
+- [x] Returns request (7-day Δ5; duplicate CONFLICT) → admin approve → intake → refund (→ REFUNDED + refund row); window proxy is a known P10 carry
+- [ ] COD remittance + reconciliation (Δ2) gating payout accrual — reconcile/dispute/gating/409 all work, but the **order/refund headline for refunded orders is wrong** (finding 3) and rider-collected amount is dropped (finding 2)
+- [x] All item-status changes via the guarded engine (grep-clean; illegal → STATE.ILLEGAL_TRANSITION 409)
+- [x] RBAC at every endpoint (wrong role/cap → RBAC.FORBIDDEN 403; cross-owner → FORBIDDEN/TASK_NOT_YOURS; no token → 401)
+- [x] FR/EN coverage (i18n-check 46 codes; FULFILMENT.* present both locales; backend returns machine codes by design, envelope `{ok,error:{code,requestId}}`)
+- [x] `npm test` 157/157 green; typecheck EXIT 0; i18n-check PASSED
+
+### Next action
+Three MAJOR + one MINOR → verdict **QA_REPORTED**. Architect to read findings +
+current code, design Fix plan round 2 (findings 1, 3, 4 are contained engine/
+warehouse-service changes — likely senior; finding 2 spans DTO+service+summary).
+All four are point-fixes, not redesigns. Re-QA after the fix round.
