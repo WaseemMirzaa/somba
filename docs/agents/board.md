@@ -7,7 +7,7 @@ updates it on every status transition. Keep rows terse.
 
 | Project | Epic | Mode | Status | Current phase | Notes |
 | ------- | ---- | ---- | ------ | ------------- | ----- |
-| somba | Somba&Teka marketplace | SCRATCH | IN_PROGRESS | P1✔ P2✔ P1.5(re-QA) P3(finalize→build) | Full-build drive. P1+P2 backend QA_PASS & merged (47 tests green). Web foundation fix merged → architect-verify→re-QA. P3 finalizing→build. P4–P12 pending. Mobile = code-now-verify-later (no Flutter SDK). ONE final PR at end. |
+| somba | Somba&Teka marketplace | SCRATCH | IN_PROGRESS | P1✔ P2✔ P1.5✔ P3(verify→QA) | Full-build drive. P1+P2+web QA_PASS & merged. P3 all 8 units (U1-U8) merged, 157 tests green → architect full-verify → P3 QA. P4–P12 pending. Mobile = code-now-verify-later (no Flutter SDK). ONE final PR at end. |
 
 ## Active tasks
 
