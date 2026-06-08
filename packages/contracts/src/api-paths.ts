@@ -33,4 +33,31 @@ export const PATHS = {
     codSummary: '/rider/cod/summary',
     earnings: '/rider/earnings',
   },
+  // P3 warehouse
+  warehouse: {
+    inbound: '/warehouse/inbound',
+    dashboard: '/warehouse/dashboard',
+    receive: '/warehouse/receive',
+    sort: '/warehouse/sort',
+    batches: '/warehouse/batches',
+    batchDispatch: '/warehouse/batches/:id/dispatch',
+    batchReassignRider: '/warehouse/batches/:id/reassign-rider',
+    taskReschedule: '/warehouse/tasks/:id/reschedule',
+    returns: '/warehouse/returns',
+    returnDisposition: '/warehouse/returns/:id/disposition',
+    codRemittances: '/warehouse/cod/remittances',
+    codRemittanceReconcile: '/warehouse/cod/remittances/:id/reconcile',
+  },
+  // P3 returns (buyer)
+  returns: {
+    create: '/returns',
+    get: '/returns/:id',
+  },
+  // P3 admin
+  admin: {
+    returnsResolve: '/admin/returns/:id/resolve',
+    returns: '/admin/returns',
+    ordersOverride: '/admin/orders/:id/override',
+    codRemittances: '/admin/cod/remittances',
+  },
 } as const;
